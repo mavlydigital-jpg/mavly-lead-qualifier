@@ -5,7 +5,7 @@ import {
   leadGrade,
   checklistSummary,
   detectDuplicates,
-  mapTwilioLineType,
+  mapLineType,
   normalizePhoneForKey,
   e164Phone,
   stripHtml,
@@ -159,11 +159,11 @@ describe("phone helpers", () => {
     expect(e164Phone("1-555-111-2222")).toBe("+15551112222");
   });
 
-  it("maps Twilio line types", () => {
-    expect(mapTwilioLineType("mobile")).toBe("Mobile");
-    expect(mapTwilioLineType("landline")).toBe("Landline");
-    expect(mapTwilioLineType("voip")).toBe("VoIP");
-    expect(mapTwilioLineType("tollFree")).toBe("Toll-free");
-    expect(mapTwilioLineType("")).toBe("Unknown");
+  it("maps line types", () => {
+    expect(mapLineType("mobile")).toBe("Mobile");
+    expect(mapLineType("landline")).toBe("Landline");
+    expect(mapLineType("voip")).toBe("VoIP");
+    expect(mapLineType("tollFree")).toBe("Toll-free");
+    expect(mapLineType("")).toBe("Unknown");
   });
 });

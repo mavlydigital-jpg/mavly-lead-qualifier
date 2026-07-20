@@ -64,9 +64,9 @@ export function QualifyPanel({
   onNext,
   onQualify,
   onToggleRemove,
-  onTwilio,
-  twilioBusy,
-  twilioConfigured,
+  onPhoneCheck,
+  phoneBusy,
+  lookupConfigured,
   saveStatus,
   lastSavedAt,
 }: {
@@ -78,9 +78,9 @@ export function QualifyPanel({
   onNext: () => void;
   onQualify: () => void;
   onToggleRemove: () => void;
-  onTwilio: () => void;
-  twilioBusy: boolean;
-  twilioConfigured: boolean;
+  onPhoneCheck: () => void;
+  phoneBusy: boolean;
+  lookupConfigured: boolean;
   saveStatus?: SaveStatus;
   lastSavedAt?: number | null;
 }) {
@@ -173,7 +173,7 @@ export function QualifyPanel({
         {/* Qualification sections */}
         <GlassCard className="flex flex-col gap-3 rounded-[28px] p-4">
           {/* Phone */}
-          <Section title="Phone" hint="Outscraper at scrape · Twilio recheck">
+          <Section title="Phone" hint="Outscraper at scrape · Veriphone recheck">
             <Segmented
               options={PHONE_TYPES as unknown as string[]}
               value={lead.qa.phoneType}
@@ -186,17 +186,17 @@ export function QualifyPanel({
             />
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
-                onClick={onTwilio}
-                disabled={!phone || twilioBusy || !twilioConfigured}
+                onClick={onPhoneCheck}
+                disabled={!phone || phoneBusy || !lookupConfigured}
                 className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-sm font-bold text-primary-foreground shadow-[0_16px_34px_rgba(30,136,255,0.22)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
               >
-                {twilioBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                {twilioConfigured ? "Phone check" : "No lookup configured"}
+                {phoneBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                {lookupConfigured ? "Phone check" : "No lookup configured"}
               </button>
               <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.05] p-2.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Evidence</div>
                 <div className="mt-0.5 line-clamp-2 text-xs">
-                  {lead.qa.twilioEvidence ||
+                  {lead.qa.phoneEvidence ||
                     (lead.qa.outscraperLineType
                       ? [
                           `Outscraper: ${lead.qa.outscraperLineType}`,

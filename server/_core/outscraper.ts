@@ -210,10 +210,9 @@ export function mapMapsItemToRow(item: any): Record<string, string> {
 //
 // The same enricher used at Maps scrape time is also a standalone Outscraper
 // service: GET /phones-enricher?query=+1...&async=false answers synchronously
-// with carrier name + line type for a single number. This lets the app's
-// "recheck phone" buttons run on the Outscraper account instead of Twilio —
-// one vendor, one bill. Field names tolerate a few shapes since Outscraper
-// has changed flattening before (see extractPhoneEnrichment).
+// with carrier name + line type for a single number. Kept as an alternate
+// enrichment path alongside Veriphone. Field names tolerate a few shapes since
+// Outscraper has changed flattening before (see extractPhoneEnrichment).
 export type OutscraperPhoneResult = {
   ok: boolean;
   error?: string;
@@ -261,8 +260,8 @@ export async function outscraperPhoneLookup(phone: string): Promise<OutscraperPh
 
 // Derive the QA patch for a freshly-scraped, enriched Maps item. Pre-fills the
 // phone classification from Outscraper so a new scrape lands already sorted into
-// SMS-able (Mobile) vs call-only (VoIP / Landline) — the Twilio recheck button
-// can still override any of this later. Returns {} when no carrier type came
+// SMS-able (Mobile) vs call-only (VoIP / Landline) — the Veriphone recheck
+// button can still override any of this later. Returns {} when no carrier came
 // back, leaving the lead "Unknown" exactly as before.
 export function qaFromMapsItem(item: any): Partial<LeadQa> {
   const { carrierType, carrierName } = extractPhoneEnrichment(item);
@@ -271,11 +270,11 @@ export function qaFromMapsItem(item: any): Partial<LeadQa> {
   return {
     phoneType,
     // Outscraper returns a carrier type only for live, dialable numbers, so a
-    // hit is a reasonable "valid" signal. Twilio can refine this on recheck.
+    // hit is a reasonable "valid" signal. Veriphone can refine this on recheck.
     phoneValid: "Yes",
     outscraperLineType: carrierType,
     outscraperCarrier: carrierName,
-    // VoIP → route to calling (texts unreliable on VoIP); mirrors Twilio path.
+    // VoIP → route to calling (texts unreliable on VoIP); mirrors lookup path.
     ...channelPatchForPhoneType(phoneType),
   };
 }

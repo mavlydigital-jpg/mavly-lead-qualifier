@@ -38,15 +38,15 @@ CREATE TABLE IF NOT EXISTS "leads" (
   "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
 
--- Cache of paid phone lookups (Twilio / TextGrid), keyed by E.164 number, so
--- the same number is never paid for twice across leads or sessions.
+-- Cache of phone lookups (Veriphone), keyed by E.164 number, so the same
+-- number is never looked up twice across leads or sessions.
 CREATE TABLE IF NOT EXISTS "phone_lookups" (
   "phone"          varchar(20) PRIMARY KEY,
   "valid"          varchar(8)   NOT NULL DEFAULT 'unknown',
   "lineType"       varchar(32)  NOT NULL DEFAULT '',
   "carrier"        varchar(128) NOT NULL DEFAULT '',
   "nationalFormat" varchar(32)  NOT NULL DEFAULT '',
-  "provider"       varchar(32)  NOT NULL DEFAULT 'twilio',
+  "provider"       varchar(32)  NOT NULL DEFAULT 'veriphone',
   "checkedAt"      timestamptz  NOT NULL DEFAULT now()
 );
 

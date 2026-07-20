@@ -39,12 +39,12 @@ export default function Home() {
 
   const { leads, fileName, headers, isLoading, patchQa, refetch, saveStatus, lastSavedAt, flushAll } = useLeads(sessionId);
 
-  const twilioStatusQuery = trpc.leads.twilioStatus.useQuery(undefined, { enabled: isAuthenticated });
+  const lookupStatusQuery = trpc.leads.lookupStatus.useQuery(undefined, { enabled: isAuthenticated });
   const scrapeStatusQuery = trpc.leads.scrapeStatus.useQuery(undefined, { enabled: isAuthenticated });
   const outscraperStatusQuery = trpc.leads.outscraperStatus.useQuery(undefined, { enabled: isAuthenticated });
   const createSession = trpc.leads.createSession.useMutation();
-  const twilioLookup = trpc.leads.twilioLookup.useMutation();
-  const twilioBulk = trpc.leads.twilioBulkLookup.useMutation();
+  const phoneLookup = trpc.leads.phoneLookup.useMutation();
+  const phoneBulk = trpc.leads.phoneBulkLookup.useMutation();
   const dedup = trpc.leads.dedup.useMutation();
 
   useEffect(() => {
@@ -159,13 +159,13 @@ export default function Home() {
           console.warn("Auto-dedup failed:", e?.message);
         }
 
-        // Auto Twilio bulk + auto-tag by line type.
+        // Auto bulk phone check + auto-tag by line type.
         // The whole point: skip manual qualification entirely. Mobile/VoIP get
         // the SMS tag, Landline gets the Call tag, everything else is left
         // un-tagged for the user to glance at.
-        if (twilioStatusQuery.data?.configured) {
+        if (lookupStatusQuery.data?.configured) {
           try {
-            const r = await twilioBulk.mutateAsync({ sessionId: res.sessionId });
+            const r = await phoneBulk.mutateAsync({ sessionId: res.sessionId });
             for (const p of r.patches || []) {
               const t = p.patch.phoneType;
               // Mobile → SMS. VoIP + Landline → Call (texts unreliable on both).
@@ -185,10 +185,10 @@ export default function Home() {
               `Auto-tagged ${tagged} of ${r.checked} · SMS + Call lists ready in Export.`,
             );
           } catch (e: any) {
-            toast.error(`Twilio bulk failed: ${e?.message || "unknown"}`);
+            toast.error(`Bulk phone check failed: ${e?.message || "unknown"}`);
           }
         } else {
-          toast.message("Twilio not configured — auto phone-type split skipped.");
+          toast.message("Phone lookup not configured — auto phone-type split skipped.");
         }
       } catch (err: any) {
         toast.error(err?.message || "Failed to import CSV.");
@@ -196,32 +196,32 @@ export default function Home() {
         setUploadBusy(false);
       }
     },
-    [createSession, dedup, twilioBulk, twilioStatusQuery.data?.configured, patchQa],
+    [createSession, dedup, phoneBulk, lookupStatusQuery.data?.configured, patchQa],
   );
 
-  const runTwilioSingle = useCallback(() => {
+  const runPhoneSingle = useCallback(() => {
     if (!currentLead || sessionId == null) return;
     const leadId = currentLead.id;
-    twilioLookup.mutate(
+    phoneLookup.mutate(
       { sessionId, leadId },
       {
         onSuccess: (r) => {
-          // Route Twilio results through autosave so unsaved local edits stay.
+          // Route lookup results through autosave so unsaved local edits stay.
           if (r?.patch) patchQa(leadId, r.patch);
-          toast.success("Phone checked via Twilio");
+          toast.success("Phone checked");
         },
         onError: (e) => toast.error(e.message),
       },
     );
-  }, [currentLead, sessionId, twilioLookup, patchQa]);
+  }, [currentLead, sessionId, phoneLookup, patchQa]);
 
-  const runTwilioBulk = useCallback(() => {
+  const runPhoneBulk = useCallback(() => {
     if (sessionId == null) return;
-    twilioBulk.mutate(
+    phoneBulk.mutate(
       { sessionId },
       {
         onSuccess: (r) => {
-          // Apply each Twilio patch through patchQa — same autosave path,
+          // Apply each patch through patchQa — same autosave path,
           // no overwrites of local edits on other fields.
           for (const p of r.patches || []) patchQa(p.leadId, p.patch);
           toast.success(`Bulk check done: ${r.checked} checked, ${r.failed} failed of ${r.total}.`);
@@ -229,7 +229,7 @@ export default function Home() {
         onError: (e) => toast.error(e.message),
       },
     );
-  }, [sessionId, twilioBulk, patchQa]);
+  }, [sessionId, phoneBulk, patchQa]);
 
   const runDedup = useCallback(() => {
     if (sessionId == null) return;
@@ -262,7 +262,7 @@ export default function Home() {
           </div>
           <h1 className="text-2xl font-black tracking-tight">Mavly Lead Qualifier</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Sign in to upload leads, qualify them with Twilio, and export clean lists. Your data is stored securely in
+            Sign in to upload leads, qualify them, and export clean lists. Your data is stored securely in
             your account.
           </p>
           <a
@@ -276,7 +276,7 @@ export default function Home() {
     );
   }
 
-  const twilioConfigured = Boolean(twilioStatusQuery.data?.configured);
+  const lookupConfigured = Boolean(lookupStatusQuery.data?.configured);
 
   const sidebar = (
     <Sidebar
@@ -416,9 +416,9 @@ export default function Home() {
                     label="Scrape Maps"
                   />
                   <ToolButton
-                    onClick={runTwilioBulk}
-                    busy={twilioBulk.isPending}
-                    disabled={!twilioConfigured}
+                    onClick={runPhoneBulk}
+                    busy={phoneBulk.isPending}
+                    disabled={!lookupConfigured}
                     icon={<ScanSearch className="h-4 w-4" />}
                     label="Bulk phone check"
                   />
@@ -453,9 +453,9 @@ export default function Home() {
                   onNext={() => go(1)}
                   onQualify={qualify}
                   onToggleRemove={toggleRemove}
-                  onTwilio={runTwilioSingle}
-                  twilioBusy={twilioLookup.isPending}
-                  twilioConfigured={twilioConfigured}
+                  onPhoneCheck={runPhoneSingle}
+                  phoneBusy={phoneLookup.isPending}
+                  lookupConfigured={lookupConfigured}
                   saveStatus={saveStatus}
                   lastSavedAt={lastSavedAt}
                 />
@@ -555,7 +555,7 @@ function ToolButton({
       className={cn(
         "flex h-10 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 text-xs font-bold shadow-sm backdrop-blur transition hover:border-[#3BA3FF]/40 hover:bg-white/10 active:scale-[0.98] disabled:opacity-40",
       )}
-      title={disabled ? "Twilio not configured" : label}
+      title={disabled ? "Phone lookup not configured" : label}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
       <span className="hidden md:inline">{label}</span>

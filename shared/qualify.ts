@@ -7,12 +7,12 @@ export type LeadQa = {
   duplicateGroup: string;
   phoneType: "Mobile" | "Landline" | "VoIP" | "Toll-free" | "Unknown";
   phoneValid: "Yes" | "No" | "Unknown";
-  twilioLineType: string;
-  twilioCarrier: string;
-  twilioEvidence: string;
+  phoneLineType: string;
+  phoneCarrier: string;
+  phoneEvidence: string;
   // Line-type data pulled from Outscraper's Phone Numbers Enricher at scrape
-  // time. Kept separate from the twilio* fields so the two sources never clobber
-  // each other — Outscraper pre-fills on import, Twilio is an optional recheck.
+  // time. Kept separate from the phone* fields so the two sources never clobber
+  // each other — Outscraper pre-fills on import, Veriphone is an optional recheck.
   outscraperLineType: string;
   outscraperCarrier: string;
   runningAds: "Yes" | "No" | "Unknown";
@@ -56,9 +56,9 @@ export function defaultQa(): LeadQa {
     duplicateGroup: "",
     phoneType: "Unknown",
     phoneValid: "Unknown",
-    twilioLineType: "",
-    twilioCarrier: "",
-    twilioEvidence: "",
+    phoneLineType: "",
+    phoneCarrier: "",
+    phoneEvidence: "",
     outscraperLineType: "",
     outscraperCarrier: "",
     runningAds: "Unknown",
@@ -83,7 +83,16 @@ export function defaultQa(): LeadQa {
 }
 
 export function migrateQa(partial: Partial<LeadQa> | null | undefined): LeadQa {
-  return { ...defaultQa(), ...(partial || {}) };
+  const p = { ...(partial || {}) } as Record<string, unknown>;
+  // Legacy leads stored these under twilio* keys before the switch to
+  // Veriphone. Carry any old value over so saved evidence isn't lost.
+  if (p.phoneLineType === undefined && p.twilioLineType !== undefined) p.phoneLineType = p.twilioLineType;
+  if (p.phoneCarrier === undefined && p.twilioCarrier !== undefined) p.phoneCarrier = p.twilioCarrier;
+  if (p.phoneEvidence === undefined && p.twilioEvidence !== undefined) p.phoneEvidence = p.twilioEvidence;
+  delete p.twilioLineType;
+  delete p.twilioCarrier;
+  delete p.twilioEvidence;
+  return { ...defaultQa(), ...(p as Partial<LeadQa>) };
 }
 
 // Named HTML entities we actually see in scraped lead data.
@@ -198,7 +207,7 @@ export function leadGrade(lead: LeadRecord): Grade {
 export type ChecklistItem = { label: string; done: boolean };
 
 export function checklistItems(lead: LeadRecord): ChecklistItem[] {
-  const phoneDone = lead.qa.phoneType !== "Unknown" || Boolean(lead.qa.twilioEvidence);
+  const phoneDone = lead.qa.phoneType !== "Unknown" || Boolean(lead.qa.phoneEvidence);
   const gbpDone = Boolean(lead.qa.gbpScore || lead.qa.googleRating || lead.qa.reviewCount || lead.qa.gbpNotes);
   const googleDone =
     lead.qa.runningAds !== "Unknown" ||
@@ -224,7 +233,7 @@ export function checklistSummary(lead: LeadRecord) {
 
 export function completionScore(lead: LeadRecord): number {
   return (
-    [leadOwner(lead), leadPhone(lead), leadWebsite(lead), leadCity(lead), lead.qa.twilioEvidence, lead.qa.gbpScore]
+    [leadOwner(lead), leadPhone(lead), leadWebsite(lead), leadCity(lead), lead.qa.phoneEvidence, lead.qa.gbpScore]
       .filter(Boolean).length + (lead.qa.status === "Qualified" ? 2 : 0)
   );
 }
@@ -254,7 +263,7 @@ export function e164Phone(value: string): string {
   return String(value || "").trim();
 }
 
-export function mapTwilioLineType(lineType = ""): LeadQa["phoneType"] {
+export function mapLineType(lineType = ""): LeadQa["phoneType"] {
   const value = String(lineType || "").toLowerCase();
   if (value.includes("mobile")) return "Mobile";
   if (value.includes("voip")) return "VoIP";
@@ -266,7 +275,7 @@ export function mapTwilioLineType(lineType = ""): LeadQa["phoneType"] {
 
 // Maps Outscraper's Phone Numbers Enricher `carrier_type` string
 // (mobile / landline / voip / tollfree / ...) to our phoneType bucket. Kept
-// separate from mapTwilioLineType so the Twilio path stays untouched, though the
+// separate from mapLineType so the Veriphone path stays untouched, though the
 // vocabularies overlap.
 export function mapCarrierTypeToPhoneType(carrierType = ""): LeadQa["phoneType"] {
   const value = String(carrierType || "").toLowerCase();

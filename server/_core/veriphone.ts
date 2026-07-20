@@ -1,11 +1,11 @@
 import { ENV } from "./env";
-import type { TwilioLookupResult } from "./twilio";
+import type { LookupResult } from "./lookup";
 
 // Veriphone phone verification (https://veriphone.io). Free tier: 1,000
 // lookups/month, no card required. Returns line type (mobile / landline /
 // voip / toll_free / ...) and carrier, which is everything the qualifier
-// needs to route SMS vs call. Results are normalized into the same
-// TwilioLookupResult shape, so downstream code (mapTwilioLineType,
+// needs to route SMS vs call. Results are normalized into the shared
+// LookupResult shape, so downstream code (mapLineType,
 // channelPatchForPhoneType, the phone_lookups cache) works unchanged.
 const API = "https://api.veriphone.io/v2/verify";
 
@@ -13,7 +13,7 @@ export function veriphoneConfigured(): boolean {
   return Boolean(ENV.veriphoneApiKey);
 }
 
-export async function veriphoneLookup(phone: string): Promise<TwilioLookupResult> {
+export async function veriphoneLookup(phone: string): Promise<LookupResult> {
   if (!veriphoneConfigured()) {
     return { ok: false, error: "Veriphone API key is not configured." };
   }
@@ -31,7 +31,7 @@ export async function veriphoneLookup(phone: string): Promise<TwilioLookupResult
     }
     // phone_type vocabulary: mobile, landline, fixed_line, fixed_line_or_mobile,
     // voip, toll_free, premium_rate, pager, uan, voicemail, unknown.
-    // mapTwilioLineType keys off substrings (mobile / voip / fixed / toll), so
+    // mapLineType keys off substrings (mobile / voip / fixed / toll), so
     // passing the raw value through classifies correctly.
     const lineType = String(json?.phone_type ?? "").trim();
     return {

@@ -17,13 +17,13 @@ import {
   migrateQa,
   detectDuplicates,
   e164Phone,
-  mapTwilioLineType,
+  mapLineType,
   channelPatchForPhoneType,
   leadPhone,
   type LeadRecord,
   type LeadQa,
 } from "@shared/qualify";
-import { cachedLookup, lookupConfigured, normalizePhone } from "../_core/twilio";
+import { cachedLookup, lookupConfigured, normalizePhone } from "../_core/lookup";
 import {
   apifyConfigured,
   startBbbRuns,
@@ -62,9 +62,9 @@ const leadQaSchema = z
     duplicateGroup: z.string(),
     phoneType: tolerantEnum(["Mobile", "Landline", "VoIP", "Toll-free", "Unknown"], "Unknown"),
     phoneValid: tolerantEnum(["Yes", "No", "Unknown"], "Unknown"),
-    twilioLineType: z.string(),
-    twilioCarrier: z.string(),
-    twilioEvidence: z.string(),
+    phoneLineType: z.string(),
+    phoneCarrier: z.string(),
+    phoneEvidence: z.string(),
     runningAds: tolerantEnum(["Yes", "No", "Unknown"], "Unknown"),
     googleActiveAdCount: z.string(),
     googleAdFormats: z.string(),
@@ -112,9 +112,8 @@ function toLeadRecord(row: {
 }
 
 export const leadsRouter = router({
-  // "Configured" now means ANY lookup provider is available — Twilio/TextGrid
-  // credentials or just the Outscraper key. The UI buttons key off this.
-  twilioStatus: protectedProcedure.query(() => ({
+  // "Configured" means a Veriphone key is available. The UI buttons key off this.
+  lookupStatus: protectedProcedure.query(() => ({
     configured: lookupConfigured(),
   })),
 
@@ -161,8 +160,8 @@ export const leadsRouter = router({
     }),
 
   // Pull results from a finished Maps scrape and import them as a new session,
-  // capped at `max` rows. Mirrors the BBB import so dedup / Twilio / export all
-  // work unchanged.
+  // capped at `max` rows. Mirrors the BBB import so dedup / phone lookup /
+  // export all work unchanged.
   scrapeMapsImport: protectedProcedure
     .input(
       z.object({
@@ -293,7 +292,7 @@ export const leadsRouter = router({
 
   // Pull results from a finished scrape and import them as a new session,
   // capped at `max` rows. Mirrors the CSV upload path so downstream tooling
-  // (dedup, Twilio, export) works unchanged.
+  // (dedup, phone lookup, export) works unchanged.
   scrapeBbbImport: protectedProcedure
     .input(
       z.object({
@@ -465,13 +464,13 @@ export const leadsRouter = router({
       return { success: true } as const;
     }),
 
-  twilioLookup: protectedProcedure
+  phoneLookup: protectedProcedure
     .input(z.object({ sessionId: z.number().int(), leadId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need Twilio/TextGrid creds or an Outscraper key).",
+          message: "No lookup provider configured (need a Veriphone API key).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -486,22 +485,22 @@ export const leadsRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Lead has no phone number." });
       }
       // Cache-first: a number already looked up (any lead, any session, last
-      // 90 days) answers from the phone_lookups table instead of being paid
-      // for again. The manual button is the recheck path, so it still always
-      // returns a fresh patch — just not always a fresh charge.
+      // 90 days) answers from the phone_lookups table instead of hitting the
+      // API again. The manual button is the recheck path, so it still always
+      // returns a fresh patch — just not always a fresh API call.
       const result = await cachedLookup(phone);
       if (!result.ok) {
-        throw new TRPCError({ code: "BAD_GATEWAY", message: result.error || "Twilio lookup failed." });
+        throw new TRPCError({ code: "BAD_GATEWAY", message: result.error || "Phone lookup failed." });
       }
-      // Return only the Twilio-derived patch. The client applies it via the
+      // Return only the lookup-derived patch. The client applies it via the
       // autosave queue so unsaved local edits aren't blown away.
-      const phoneType = mapTwilioLineType(result.line_type);
+      const phoneType = mapLineType(result.line_type);
       const patch: Partial<LeadQa> = {
         phoneType,
         phoneValid: result.valid === false ? "No" : result.valid === true ? "Yes" : "Unknown",
-        twilioLineType: result.line_type || "",
-        twilioCarrier: result.carrier || "",
-        twilioEvidence: [
+        phoneLineType: result.line_type || "",
+        phoneCarrier: result.carrier || "",
+        phoneEvidence: [
           result.national_format || result.phone_number || normalizePhone(phone),
           result.line_type ? `type=${result.line_type}` : "",
           result.carrier ? `carrier=${result.carrier}` : "",
@@ -514,13 +513,13 @@ export const leadsRouter = router({
       return { patch };
     }),
 
-  twilioBulkLookup: protectedProcedure
+  phoneBulkLookup: protectedProcedure
     .input(z.object({ sessionId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need Twilio/TextGrid creds or an Outscraper key).",
+          message: "No lookup provider configured (need a Veriphone API key).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -531,9 +530,9 @@ export const leadsRouter = router({
         .filter(
           (l) =>
             !l.qa.removed &&
-            !l.qa.twilioEvidence &&
+            !l.qa.phoneEvidence &&
             // Skip leads Outscraper's Phone Enricher already classified at
-            // scrape time — running Twilio on them buys the same line-type
+            // scrape time — running Veriphone on them fetches the same line-type
             // data a second time. The single-lead recheck button remains the
             // manual override for any lead the enricher got wrong.
             !l.qa.outscraperLineType &&
@@ -558,14 +557,14 @@ export const leadsRouter = router({
               failed++;
               return null;
             }
-            const phoneType = mapTwilioLineType(result.line_type);
+            const phoneType = mapLineType(result.line_type);
             const patch: Partial<LeadQa> = {
               phoneType,
               phoneValid:
                 result.valid === false ? "No" : result.valid === true ? "Yes" : "Unknown",
-              twilioLineType: result.line_type || "",
-              twilioCarrier: result.carrier || "",
-              twilioEvidence: [
+              phoneLineType: result.line_type || "",
+              phoneCarrier: result.carrier || "",
+              phoneEvidence: [
                 result.national_format || result.phone_number || e164Phone(phone),
                 result.line_type ? `type=${result.line_type}` : "",
                 result.carrier ? `carrier=${result.carrier}` : "",

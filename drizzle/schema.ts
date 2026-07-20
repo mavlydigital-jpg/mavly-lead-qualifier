@@ -63,9 +63,9 @@ export type LeadQa = {
   duplicateGroup: string;
   phoneType: "Mobile" | "Landline" | "VoIP" | "Toll-free" | "Unknown";
   phoneValid: "Yes" | "No" | "Unknown";
-  twilioLineType: string;
-  twilioCarrier: string;
-  twilioEvidence: string;
+  phoneLineType: string;
+  phoneCarrier: string;
+  phoneEvidence: string;
   // Outscraper Phone Numbers Enricher line-type data, captured at scrape time.
   outscraperLineType: string;
   outscraperCarrier: string;
@@ -109,10 +109,10 @@ export type Lead = typeof leads.$inferSelect;
 export type InsertLead = typeof leads.$inferInsert;
 
 /**
- * Cache of paid phone lookups (Twilio / TextGrid), keyed by E.164 number.
- * A number is looked up against the provider API at most once per TTL window
- * (see server/_core/twilio.ts) no matter how many leads/sessions share it, so
- * re-scraping an overlapping area never pays for the same number twice.
+ * Cache of phone lookups (Veriphone), keyed by E.164 number.
+ * A number is looked up against the Veriphone API at most once per TTL window
+ * (see server/_core/lookup.ts) no matter how many leads/sessions share it, so
+ * re-scraping an overlapping area never calls the API for the same number twice.
  */
 export const phoneLookups = pgTable("phone_lookups", {
   /** E.164 phone number, e.g. +12145550123. */
@@ -123,8 +123,8 @@ export const phoneLookups = pgTable("phone_lookups", {
   lineType: varchar("lineType", { length: 32 }).notNull().default(""),
   carrier: varchar("carrier", { length: 128 }).notNull().default(""),
   nationalFormat: varchar("nationalFormat", { length: 32 }).notNull().default(""),
-  /** Which API answered, e.g. "twilio" or "textgrid". */
-  provider: varchar("provider", { length: 32 }).notNull().default("twilio"),
+  /** Which API answered, e.g. "veriphone". */
+  provider: varchar("provider", { length: 32 }).notNull().default("veriphone"),
   checkedAt: timestamp("checkedAt", { withTimezone: true }).defaultNow().notNull(),
 });
 
