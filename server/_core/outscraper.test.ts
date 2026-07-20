@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   mapMapsItemToRow,
   matchesNicheMaps,
+  nicheClassForMaps,
   normalizeStatus,
   extractPhoneEnrichment,
   qaFromMapsItem,
@@ -66,9 +67,36 @@ describe("matchesNicheMaps", () => {
     expect(matchesNicheMaps({ name: "Aqua Basement Waterproofing" })).toBe(true);
     expect(matchesNicheMaps({ name: "Doe", subtypes: ["Crawl space"] })).toBe(true);
   });
-  it("drops off-niche businesses", () => {
+  it("drops clearly off-niche businesses", () => {
     expect(matchesNicheMaps({ name: "Tony's Pizza", category: "Restaurant" })).toBe(false);
-    expect(matchesNicheMaps({ name: "Generic Home Builders", category: "Home builder" })).toBe(false);
+    expect(matchesNicheMaps({ name: "Ace Roofing & Gutters", category: "Roofing contractor" })).toBe(false);
+    expect(matchesNicheMaps({ name: "Bob's Plumbing", category: "Plumber" })).toBe(false);
+  });
+  it("keeps generic-category businesses (so real foundation cos aren't lost)", () => {
+    // No niche keyword, but a generic contractor category — keep for review.
+    expect(matchesNicheMaps({ name: "Premier Solutions", category: "Concrete contractor" })).toBe(true);
+  });
+});
+
+describe("nicheClassForMaps (tri-state)", () => {
+  it("classifies clear in-niche as strong", () => {
+    expect(nicheClassForMaps(sample)).toBe("strong");
+    expect(nicheClassForMaps({ name: "Aqua Basement Waterproofing" })).toBe("strong");
+    expect(nicheClassForMaps({ name: "Doe", subtypes: ["Crawl space encapsulation"] })).toBe("strong");
+  });
+  it("classifies generic categories as maybe (imported, flagged Review)", () => {
+    expect(nicheClassForMaps({ name: "Premier Solutions", category: "Concrete contractor" })).toBe("maybe");
+    expect(nicheClassForMaps({ name: "ABC", category: "General contractor" })).toBe("maybe");
+  });
+  it("classifies other trades and junk as off (dropped)", () => {
+    expect(nicheClassForMaps({ name: "Tony's Pizza", category: "Restaurant" })).toBe("off");
+    expect(nicheClassForMaps({ name: "Ace Roofing", category: "Roofing contractor" })).toBe("off");
+    expect(nicheClassForMaps({ name: "Bob's Plumbing", category: "Plumber" })).toBe("off");
+    expect(nicheClassForMaps({ name: "Generic Home Builders", category: "Home builder" })).toBe("off");
+  });
+  it("lets a strong term win even when an off-niche word is present", () => {
+    // Does foundation work despite also mentioning roofing — keep it.
+    expect(nicheClassForMaps({ name: "All-Pro Roofing & Foundation Repair" })).toBe("strong");
   });
 });
 

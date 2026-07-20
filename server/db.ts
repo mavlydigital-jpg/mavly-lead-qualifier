@@ -6,9 +6,12 @@ import {
   users,
   sessions,
   leads,
+  phoneLookups,
   type InsertSession,
   type InsertLead,
   type LeadQa,
+  type PhoneLookup,
+  type InsertPhoneLookup,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
@@ -177,6 +180,50 @@ export async function getLead(leadId: number) {
   if (!db) return undefined;
   const rows = await db.select().from(leads).where(eq(leads.id, leadId)).limit(1);
   return rows[0];
+}
+
+// ---------- Phone lookup cache ----------
+// One row per E.164 number. Both helpers fail soft (return undefined / no-op)
+// if the DB or table is missing so a cache problem never blocks a lookup —
+// worst case we just pay the provider again.
+
+export async function getPhoneLookup(phone: string): Promise<PhoneLookup | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  try {
+    const rows = await db
+      .select()
+      .from(phoneLookups)
+      .where(eq(phoneLookups.phone, phone))
+      .limit(1);
+    return rows[0];
+  } catch (err) {
+    console.warn("[Database] phone_lookups read failed (run supabase-setup.sql?):", err);
+    return undefined;
+  }
+}
+
+export async function upsertPhoneLookup(row: InsertPhoneLookup): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  try {
+    await db
+      .insert(phoneLookups)
+      .values({ ...row, checkedAt: new Date() })
+      .onConflictDoUpdate({
+        target: phoneLookups.phone,
+        set: {
+          valid: row.valid,
+          lineType: row.lineType,
+          carrier: row.carrier,
+          nationalFormat: row.nationalFormat,
+          provider: row.provider,
+          checkedAt: new Date(),
+        },
+      });
+  } catch (err) {
+    console.warn("[Database] phone_lookups write failed (run supabase-setup.sql?):", err);
+  }
 }
 
 // ---------- Local single-user bootstrap (no OAuth) ----------

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>David Omondi — Video Editor</title>
+<meta name="description" content="David Omondi edits long-form YouTube videos for business and tech creators.">
+<style>
+  :root {
+    --bg: #0b0b0d;
+    --bg-card: #131316;
+    --text: #ededec;
+    --muted: #8a8a93;
+    --accent: #e8c547;
+    --border: #232328;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 28px 0;
+  }
+  nav .logo { font-weight: 700; letter-spacing: 0.02em; font-size: 15px; }
+  nav .logo span { color: var(--accent); }
+  nav a { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 24px; transition: color .2s; }
+  nav a:hover { color: var(--text); }
+
+  /* Hero */
+  header { padding: 90px 0 70px; }
+  h1 {
+    font-size: clamp(2.4rem, 6vw, 4.4rem);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    max-width: 16ch;
+  }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede {
+    margin-top: 24px;
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 52ch;
+  }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .hero-cta { margin-top: 36px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 13px 26px; border-radius: 6px;
+    font-size: 15px; font-weight: 600; text-decoration: none; transition: all .2s;
+  }
+  .btn-primary { background: var(--accent); color: #111; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-ghost { border: 1px solid var(--border); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--muted); }
+
+  /* Sections */
+  section { padding: 70px 0; }
+  .kicker {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--accent); font-weight: 600; margin-bottom: 10px;
+  }
+  h2 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); font-weight: 700; letter-spacing: -0.02em; }
+  .section-sub { color: var(--muted); margin-top: 10px; max-width: 56ch; }
+
+  /* Work grid */
+  .grid {
+    margin-top: 44px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 26px;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: transform .25s, border-color .25s;
+  }
+  .card:hover { transform: translateY(-4px); border-color: #3a3a42; }
+  .player {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    cursor: pointer;
+  }
+  .player img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: opacity .2s;
+  }
+  .player:hover img { opacity: 0.75; }
+  .player .play {
+    position: absolute; inset: 0; display: grid; place-items: center;
+  }
+  .player .play div {
+    width: 62px; height: 62px; border-radius: 50%;
+    background: rgba(0,0,0,0.65);
+    border: 2px solid rgba(255,255,255,0.85);
+    display: grid; place-items: center;
+    transition: transform .2s, background .2s;
+  }
+  .player:hover .play div { transform: scale(1.08); background: var(--accent); border-color: var(--accent); }
+  .player .play svg { margin-left: 4px; }
+  .player:hover .play svg path { fill: #111; }
+  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .card-body { padding: 18px 20px 20px; }
+  .card-body .client {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--accent); font-weight: 600;
+  }
+  .card-body h3 { font-size: 15.5px; font-weight: 600; margin-top: 6px; line-height: 1.45; }
+
+  /* About */
+  .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 30px; }
+  .about-grid p { color: var(--muted); margin-bottom: 18px; }
+  .about-grid p strong { color: var(--text); }
+  .skills { list-style: none; }
+  .skills li {
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; gap: 20px; font-size: 15px;
+  }
+  .skills li span:last-child { color: var(--muted); text-align: right; }
+
+  /* Contact */
+  #contact { text-align: center; padding: 100px 0 110px; }
+  #contact h2 { font-size: clamp(2rem, 5vw, 3.2rem); }
+  #contact p { color: var(--muted); margin: 18px auto 36px; max-width: 44ch; }
+  .email-link {
+    font-size: clamp(1.1rem, 3vw, 1.6rem); font-weight: 600;
+    color: var(--accent); text-decoration: none; border-bottom: 2px solid transparent;
+    transition: border-color .2s;
+  }
+  .email-link:hover { border-color: var(--accent); }
+  .socials { margin-top: 34px; }
+  .socials a {
+    color: var(--muted); text-decoration: none; font-size: 14.5px;
+    border: 1px solid var(--border); border-radius: 100px; padding: 9px 20px;
+    transition: all .2s;
+  }
+  .socials a:hover { color: var(--text); border-color: var(--muted); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px 0; text-align: center;
+    color: var(--muted); font-size: 13.5px;
+  }
+
+  @media (max-width: 760px) {
+    .about-grid { grid-template-columns: 1fr; gap: 30px; }
+    header { padding: 60px 0 40px; }
+    section { padding: 50px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <div class="logo">DAVID OMONDI<span>.</span></div>
+    <div>
+      <a href="#work">Work</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </div>
+  </nav>
+
+  <header>
+    <h1>I edit YouTube videos people actually <em>finish</em>.</h1>
+    <p class="lede"><strong>Video editor for business and tech creators.</strong> Long-form talking-head content is hard to hold attention with. My edits keep viewers past the point where most click away.</p>
+    <div class="hero-cta">
+      <a href="#work" class="btn btn-primary">Watch the work</a>
+      <a href="#contact" class="btn btn-ghost">Get in touch</a>
+    </div>
+  </header>
+
+  <section id="work">
+    <div class="kicker">Selected work</div>
+    <h2>Recent edits</h2>
+    <p class="section-sub">Nine videos cut for four creators in sales, investing, and cloud engineering. Press play on any of them.</p>
+    <div class="grid" id="video-grid"></div>
+  </section>
+
+  <section id="about">
+    <div class="kicker">About</div>
+    <h2>What I actually do</h2>
+    <div class="about-grid">
+      <div>
+        <p>I'm David, a video editor working with YouTubers who teach things: sales, investing, cloud careers. The channels are different but the problem is the same. Someone is watching a 15-minute talking-head video on their phone, and a hundred other videos are one swipe away.</p>
+        <p>So I cut for retention. Tight pacing, dead air gone, graphics that explain a point instead of decorating it. <strong>If a second doesn't earn its place, it goes.</strong></p>
+        <p>I work fast and treat your channel's style as the brief, not mine.</p>
+      </div>
+      <ul class="skills">
+        <li><span>Long-form editing</span><span>Talking-head, tutorials, docu-style</span></li>
+        <li><span>Motion graphics</span><span>Titles, callouts, screen annotations</span></li>
+        <li><span>Pacing &amp; retention</span><span>Cuts built around watch-time data</span></li>
+        <li><span>Sound design</span><span>Music, SFX, dialogue cleanup</span></li>
+        <li><span>Thumbnails &amp; packaging</span><span>On request</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="kicker">Contact</div>
+    <h2>Got a channel that needs an editor?</h2>
+    <p>Send me a link to your channel and what you're after. I usually reply within a day.</p>
+    <a class="email-link" href="mailto:davidomondiooko45@gmail.com">davidomondiooko45@gmail.com</a>
+    <div class="socials">
+      <a href="https://www.instagram.com/kreatordavid" target="_blank" rel="noopener">Instagram — @kreatordavid</a>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">© 2026 David Omondi · Video Editor</div>
+</footer>
+
+<script>
+  const videos = [
+    { id: "NFeL4R_jSow", start: 208, client: "Wesley Hoang", title: "How to Get 100+ Sales Calls Per Month Using Cold Email" },
+    { id: "pPKGRZtPwAw", start: 0,   client: "Wesley Hoang", title: "How to use Claude & AI Ark in 2026 to Find Unlimited Leads" },
+    { id: "lhhul3YHjaA", start: 12,  client: "Wesley Hoang", title: "How to Send 1,500 Cold Emails a Day for ONLY $1,500/Month" },
+    { id: "L3_JIml6Fwk", start: 5,   client: "Wesley Hoang", title: "How to Write Emails That Are Impossible to Ignore in 13 Minutes" },
+    { id: "DqSE8EgYRDg", start: 43,  client: "Ben Knight", title: "Top 5 Habits of EVERY Successful Investor (Warren Buffett, Ray Dalio)" },
+    { id: "nwUhO0H3iQw", start: 0,   client: "Matt Lucero", title: "7 Cold Email Mistakes Costing You Millions" },
+    { id: "aFqL7joSSKk", start: 81,  client: "Tech With Tayo", title: "Will AI Take Your Cloud Engineering Job? (The Truth Nobody's Telling You)" },
+    { id: "Q7UUks1BG_k", start: 1,   client: "Tech With Tayo", title: "Your Information Technology Degree is Keeping You BROKE (Here's Why)" },
+    { id: "Mnz9bV-xpcw", start: 292, client: "Tech With Tayo", title: "I Wasted $3,000 on AWS Certifications... Here's What You Should Do Instead" }
+  ];
+
+  const grid = document.getElementById("video-grid");
+
+  videos.forEach(v => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="player" data-id="${v.id}" data-start="${v.start}" role="button" tabindex="0" aria-label="Play: ${v.title.replace(/"/g, "&quot;")}">
+        <img loading="lazy" src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="">
+        <div class="play"><div>
+          <svg width="20" height="22" viewBox="0 0 20 22"><path d="M0 0 L20 11 L0 22 Z" fill="#fff"/></svg>
+        </div></div>
+      </div>
+      <div class="card-body">
+        <div class="client">${v.client}</div>
+        <h3>${v.title}</h3>
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  function loadVideo(player) {
+    const id = player.dataset.id;
+    const start = player.dataset.start;
+    const iframe = document.createElement("iframe");
+    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&start=${start}&rel=0`;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.allowFullscreen = true;
+    player.innerHTML = "";
+    player.appendChild(iframe);
+    player.style.cursor = "default";
+  }
+
+  grid.addEventListener("click", e => {
+    const player = e.target.closest(".player");
+    if (player && !player.querySelector("iframe")) loadVideo(player);
+  });
+  grid.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const player = e.target.closest(".player");
+    if (player && !player.querySelector("iframe")) { e.preventDefault(); loadVideo(player); }
+  });
+</script>
+
+</body>
+</html>

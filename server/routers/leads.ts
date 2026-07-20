@@ -23,14 +23,14 @@ import {
   type LeadRecord,
   type LeadQa,
 } from "@shared/qualify";
-import { twilioLookup, twilioConfigured, normalizePhone } from "../_core/twilio";
+import { cachedLookup, lookupConfigured, normalizePhone } from "../_core/twilio";
 import {
   apifyConfigured,
-  startBbbRun,
+  startBbbRuns,
   getRun,
   getDatasetItems,
   mapBbbItemToRow,
-  matchesNiche,
+  nicheClassForBbb,
   BBB_HEADERS,
 } from "../_core/apify";
 import {
@@ -39,7 +39,7 @@ import {
   getMapsRun,
   normalizeStatus,
   mapMapsItemToRow,
-  matchesNicheMaps,
+  nicheClassForMaps,
   qaFromMapsItem,
   MAPS_HEADERS,
 } from "../_core/outscraper";
@@ -112,8 +112,10 @@ function toLeadRecord(row: {
 }
 
 export const leadsRouter = router({
+  // "Configured" now means ANY lookup provider is available — Twilio/TextGrid
+  // credentials or just the Outscraper key. The UI buttons key off this.
   twilioStatus: protectedProcedure.query(() => ({
-    configured: twilioConfigured(),
+    configured: lookupConfigured(),
   })),
 
   scrapeStatus: protectedProcedure.query(() => ({
@@ -187,13 +189,25 @@ export const leadsRouter = router({
           message: "Google Maps returned no results for that search. Try a broader keyword or location.",
         });
       }
-      const kept = input.nicheOnly ? run.items.filter(matchesNicheMaps) : run.items;
+      // Classify each business into strong / maybe / off. With the niche filter
+      // on we drop only the clearly off-niche ones; "maybe" (generic category,
+      // could be a real foundation/waterproofing co listed as "Contractor") is
+      // kept but flagged Review so nothing on-niche is silently lost. With the
+      // filter off, everything is kept as-is.
+      const classified = run.items.map((item) => ({
+        item,
+        cls: input.nicheOnly ? nicheClassForMaps(item) : ("strong" as const),
+      }));
+      const kept = classified.filter((c) => c.cls !== "off");
       const dropped = run.items.length - kept.length;
+      // Strong matches first so the row cap never fills up with "maybe"s and
+      // pushes out confirmed in-niche leads.
+      kept.sort((a, b) => (a.cls === b.cls ? 0 : a.cls === "strong" ? -1 : 1));
       // Keep each item paired with its mapped row so the phone enrichment
       // (carrier type) can seed the lead's QA at import time.
       const prepared = kept
         .slice(0, input.max)
-        .map((item) => ({ row: mapMapsItemToRow(item), item }))
+        .map(({ item, cls }) => ({ row: mapMapsItemToRow(item), item, cls }))
         .filter(({ row }) => row["Company Name"] || row.Phone);
       const rows = prepared.map(({ row }) => row);
       if (rows.length === 0) {
@@ -204,6 +218,7 @@ export const leadsRouter = router({
             : "No usable leads in this scrape.",
         });
       }
+      const review = prepared.filter(({ cls }) => cls === "maybe").length;
       const sessionId = await createSession({
         ownerOpenId: ctx.user.openId,
         fileName: input.fileName,
@@ -211,20 +226,31 @@ export const leadsRouter = router({
         leadCount: rows.length,
       });
       await bulkInsertLeads(
-        prepared.map(({ row, item }, idx) => ({
+        prepared.map(({ row, item, cls }, idx) => ({
           sessionId,
           position: idx,
           raw: row,
           // Seed QA from the Outscraper phone enrichment so leads land
-          // pre-classified (Mobile → SMS, VoIP/Landline → call).
-          qa: { ...defaultQa(), ...qaFromMapsItem(item) },
+          // pre-classified (Mobile → SMS, VoIP/Landline → call). "maybe" leads
+          // come in as Review with a note so the operator confirms the niche.
+          qa: {
+            ...defaultQa(),
+            ...qaFromMapsItem(item),
+            ...(cls === "maybe"
+              ? {
+                  status: "Review" as const,
+                  notes: "Generic category — confirm it's foundation / waterproofing / crawl space",
+                }
+              : {}),
+          },
         })),
       );
-      return { sessionId, imported: rows.length, dropped };
+      return { sessionId, imported: rows.length, dropped, review };
     }),
 
-  // Kick off a BBB scrape. Returns a run reference the client polls. We start
-  // async (not run-sync) because a scrape can outlast the serverless timeout.
+  // Kick off a BBB scrape — one parallel Apify run per ";"-separated niche
+  // term (see startBbbRuns). Returns all run references the client polls.
+  // Async (not run-sync) because a scrape can outlast the serverless timeout.
   scrapeBbbStart: protectedProcedure
     .input(
       z.object({
@@ -238,22 +264,31 @@ export const leadsRouter = router({
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Apify is not configured." });
       }
       try {
-        const run = await startBbbRun(input);
-        return { runId: run.runId, datasetId: run.datasetId, status: run.status };
+        const runs = await startBbbRuns(input);
+        return {
+          runs: runs.map((r) => ({ runId: r.runId, datasetId: r.datasetId })),
+        };
       } catch (e: any) {
         throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message || "Scrape failed to start." });
       }
     }),
 
-  // Poll a running scrape. Returns the Apify run status string.
+  // Poll the running scrape(s). Aggregates the per-run Apify statuses into a
+  // single status string: any failure → that failure, all done → SUCCEEDED,
+  // otherwise RUNNING.
   scrapeBbbPoll: protectedProcedure
-    .input(z.object({ runId: z.string().min(1) }))
+    .input(z.object({ runIds: z.array(z.string().min(1)).min(1).max(10) }))
     .query(async ({ input }) => {
       if (!apifyConfigured()) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Apify is not configured." });
       }
-      const run = await getRun(input.runId);
-      return { status: run.status, datasetId: run.datasetId };
+      const runs = await Promise.all(input.runIds.map((id) => getRun(id)));
+      const statuses = runs.map((r) => r.status);
+      const failed = statuses.find((s) =>
+        ["FAILED", "ABORTED", "TIMED-OUT", "TIMED_OUT"].includes(s),
+      );
+      const status = failed ?? (statuses.every((s) => s === "SUCCEEDED") ? "SUCCEEDED" : "RUNNING");
+      return { status };
     }),
 
   // Pull results from a finished scrape and import them as a new session,
@@ -262,7 +297,7 @@ export const leadsRouter = router({
   scrapeBbbImport: protectedProcedure
     .input(
       z.object({
-        datasetId: z.string().min(1),
+        datasetIds: z.array(z.string().min(1)).min(1).max(10),
         max: z.number().int().min(1).max(1000),
         fileName: z.string().max(512),
         // When true, keep only foundation/waterproofing/crawl-space businesses
@@ -275,8 +310,29 @@ export const leadsRouter = router({
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Apify is not configured." });
       }
       // Pull extra items when filtering so we can still hit `max` keepers.
+      // The budget is split across the niche-term datasets so a multi-term
+      // scrape imports a balanced mix instead of all-foundation-repair.
       const fetchCount = input.nicheOnly ? Math.min(1000, input.max * 5) : input.max;
-      const items = await getDatasetItems(input.datasetId, fetchCount);
+      const perDataset = Math.max(1, Math.ceil(fetchCount / input.datasetIds.length));
+      const lists = await Promise.all(
+        input.datasetIds.map((id) => getDatasetItems(id, perDataset)),
+      );
+      // Merge + de-dupe: the same company often matches two niche terms (e.g.
+      // "X Foundation & Waterproofing"). Key on name+digits-of-phone so it's
+      // imported once. Items with neither name nor phone pass through (the
+      // row mapper drops them later anyway).
+      const seen = new Set<string>();
+      const items = lists.flat().filter((it) => {
+        const phone = Array.isArray(it?.phone) ? it.phone[0] : it?.phone || "";
+        const key =
+          String(it?.businessName || "").trim().toLowerCase() +
+          "|" +
+          String(phone).replace(/\D/g, "");
+        if (key === "|") return true;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       // The actor occasionally finishes "successfully" with an empty dataset
       // (BBB anti-bot / transient). Don't create an empty session — tell the
       // user to re-run.
@@ -286,12 +342,23 @@ export const leadsRouter = router({
           message: "BBB returned no results this run (the scraper is sometimes flaky). Tap Run again.",
         });
       }
-      const kept = input.nicheOnly ? items.filter(matchesNiche) : items;
+      // Tri-state classify (see scrapeMapsImport for the rationale): drop only
+      // clearly off-niche businesses; keep "maybe" (generic category) flagged
+      // Review so a real foundation/waterproofing co listed generically isn't
+      // lost. Filter off → keep everything as strong.
+      const classified = items.map((item) => ({
+        item,
+        cls: input.nicheOnly ? nicheClassForBbb(item) : ("strong" as const),
+      }));
+      const kept = classified.filter((c) => c.cls !== "off");
       const dropped = items.length - kept.length;
-      const rows = kept
+      // Strong first so the row cap doesn't fill with "maybe"s.
+      kept.sort((a, b) => (a.cls === b.cls ? 0 : a.cls === "strong" ? -1 : 1));
+      const prepared = kept
         .slice(0, input.max)
-        .map(mapBbbItemToRow)
-        .filter((r) => r["Company Name"] || r.Phone);
+        .map(({ item, cls }) => ({ row: mapBbbItemToRow(item), cls }))
+        .filter(({ row }) => row["Company Name"] || row.Phone);
+      const rows = prepared.map(({ row }) => row);
       // Got businesses, but none in-niche after filtering.
       if (rows.length === 0) {
         throw new TRPCError({
@@ -301,18 +368,29 @@ export const leadsRouter = router({
             : "No usable leads in this scrape.",
         });
       }
+      const review = prepared.filter(({ cls }) => cls === "maybe").length;
       const sessionId = await createSession({
         ownerOpenId: ctx.user.openId,
         fileName: input.fileName,
         headers: [...BBB_HEADERS],
         leadCount: rows.length,
       });
-      if (rows.length) {
-        await bulkInsertLeads(
-          rows.map((raw, idx) => ({ sessionId, position: idx, raw, qa: defaultQa() })),
-        );
-      }
-      return { sessionId, imported: rows.length, dropped };
+      await bulkInsertLeads(
+        prepared.map(({ row, cls }, idx) => ({
+          sessionId,
+          position: idx,
+          raw: row,
+          qa:
+            cls === "maybe"
+              ? {
+                  ...defaultQa(),
+                  status: "Review" as const,
+                  notes: "Generic category — confirm it's foundation / waterproofing / crawl space",
+                }
+              : defaultQa(),
+        })),
+      );
+      return { sessionId, imported: rows.length, dropped, review };
     }),
 
   listSessions: protectedProcedure.query(async ({ ctx }) => {
@@ -390,8 +468,11 @@ export const leadsRouter = router({
   twilioLookup: protectedProcedure
     .input(z.object({ sessionId: z.number().int(), leadId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
-      if (!twilioConfigured()) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Twilio is not configured." });
+      if (!lookupConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "No lookup provider configured (need Twilio/TextGrid creds or an Outscraper key).",
+        });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
       ensureOwned(session);
@@ -404,7 +485,11 @@ export const leadsRouter = router({
       if (!phone) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Lead has no phone number." });
       }
-      const result = await twilioLookup(phone);
+      // Cache-first: a number already looked up (any lead, any session, last
+      // 90 days) answers from the phone_lookups table instead of being paid
+      // for again. The manual button is the recheck path, so it still always
+      // returns a fresh patch — just not always a fresh charge.
+      const result = await cachedLookup(phone);
       if (!result.ok) {
         throw new TRPCError({ code: "BAD_GATEWAY", message: result.error || "Twilio lookup failed." });
       }
@@ -432,15 +517,28 @@ export const leadsRouter = router({
   twilioBulkLookup: protectedProcedure
     .input(z.object({ sessionId: z.number().int() }))
     .mutation(async ({ ctx, input }) => {
-      if (!twilioConfigured()) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Twilio is not configured." });
+      if (!lookupConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "No lookup provider configured (need Twilio/TextGrid creds or an Outscraper key).",
+        });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
       ensureOwned(session);
       const rows = await listLeadsBySession(input.sessionId);
       const pending = rows
         .map(toLeadRecord)
-        .filter((l) => !l.qa.removed && !l.qa.twilioEvidence && Boolean(leadPhone(l)));
+        .filter(
+          (l) =>
+            !l.qa.removed &&
+            !l.qa.twilioEvidence &&
+            // Skip leads Outscraper's Phone Enricher already classified at
+            // scrape time — running Twilio on them buys the same line-type
+            // data a second time. The single-lead recheck button remains the
+            // manual override for any lead the enricher got wrong.
+            !l.qa.outscraperLineType &&
+            Boolean(leadPhone(l)),
+        );
 
       // Run lookups only — never write qa server-side. Client receives the
       // patches and applies them through the autosave queue so unsaved local
@@ -453,7 +551,9 @@ export const leadsRouter = router({
         const results = await Promise.all(
           slice.map(async (lead) => {
             const phone = leadPhone(lead);
-            const result = await twilioLookup(phone);
+            // Cache-first (see cachedLookup): duplicate numbers across leads,
+            // sessions and re-runs cost one API call total, not one each.
+            const result = await cachedLookup(phone);
             if (!result.ok) {
               failed++;
               return null;

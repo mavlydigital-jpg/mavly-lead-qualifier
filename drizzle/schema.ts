@@ -107,3 +107,26 @@ export const leads = pgTable("leads", {
 
 export type Lead = typeof leads.$inferSelect;
 export type InsertLead = typeof leads.$inferInsert;
+
+/**
+ * Cache of paid phone lookups (Twilio / TextGrid), keyed by E.164 number.
+ * A number is looked up against the provider API at most once per TTL window
+ * (see server/_core/twilio.ts) no matter how many leads/sessions share it, so
+ * re-scraping an overlapping area never pays for the same number twice.
+ */
+export const phoneLookups = pgTable("phone_lookups", {
+  /** E.164 phone number, e.g. +12145550123. */
+  phone: varchar("phone", { length: 20 }).primaryKey(),
+  /** "yes" | "no" | "unknown" — provider's validity verdict. */
+  valid: varchar("valid", { length: 8 }).notNull().default("unknown"),
+  /** Raw provider line type, e.g. mobile / landline / nonFixedVoip. */
+  lineType: varchar("lineType", { length: 32 }).notNull().default(""),
+  carrier: varchar("carrier", { length: 128 }).notNull().default(""),
+  nationalFormat: varchar("nationalFormat", { length: 32 }).notNull().default(""),
+  /** Which API answered, e.g. "twilio" or "textgrid". */
+  provider: varchar("provider", { length: 32 }).notNull().default("twilio"),
+  checkedAt: timestamp("checkedAt", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type PhoneLookup = typeof phoneLookups.$inferSelect;
+export type InsertPhoneLookup = typeof phoneLookups.$inferInsert;

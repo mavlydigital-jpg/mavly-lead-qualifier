@@ -11,6 +11,10 @@ const DONE = new Set(["SUCCEEDED"]);
 const FAILED = new Set(["FAILED", "ABORTED", "TIMED-OUT", "TIMED_OUT"]);
 const MAX_ATTEMPTS = 4; // the BBB actor randomly returns empty; retry a few times.
 
+// One scrape, three niche searches: ";" splits into parallel BBB runs
+// server-side and the results are merged + de-duped at import.
+const ALL_NICHE = "Foundation Repair; Waterproofing; Crawl Space Repair";
+
 export function ScrapeModal({
   open,
   onClose,
@@ -20,22 +24,22 @@ export function ScrapeModal({
   onClose: () => void;
   onImported: (sessionId: number) => void;
 }) {
-  const [search, setSearch] = useState("Foundation Repair");
+  const [search, setSearch] = useState(ALL_NICHE);
   const [location, setLocation] = useState("");
   const [distance, setDistance] = useState(25);
   const [max, setMax] = useState(100);
   const [nicheOnly, setNicheOnly] = useState(true);
   const [phase, setPhase] = useState<Phase>("idle");
   const [attempt, setAttempt] = useState(0);
-  const [runId, setRunId] = useState<string | null>(null);
-  const [datasetId, setDatasetId] = useState<string | null>(null);
+  const [runIds, setRunIds] = useState<string[]>([]);
+  const [datasetIds, setDatasetIds] = useState<string[]>([]);
   const importingRef = useRef(false); // guard against double-import on repeated polls
 
   const start = trpc.leads.scrapeBbbStart.useMutation();
   const importRun = trpc.leads.scrapeBbbImport.useMutation();
   const poll = trpc.leads.scrapeBbbPoll.useQuery(
-    { runId: runId || "" },
-    { enabled: phase === "running" && Boolean(runId), refetchInterval: 4000 },
+    { runIds },
+    { enabled: phase === "running" && runIds.length > 0, refetchInterval: 4000 },
   );
 
   async function launch(attemptNum: number) {
@@ -43,21 +47,21 @@ export function ScrapeModal({
     setAttempt(attemptNum);
     importingRef.current = false;
     const res = await start.mutateAsync({ search: search.trim(), location: location.trim(), distance });
-    setRunId(res.runId);
-    setDatasetId(res.datasetId);
+    setRunIds(res.runs.map((r) => r.runId));
+    setDatasetIds(res.runs.map((r) => r.datasetId));
   }
 
   function reset() {
     setPhase("idle");
     setAttempt(0);
-    setRunId(null);
-    setDatasetId(null);
+    setRunIds([]);
+    setDatasetIds([]);
     importingRef.current = false;
   }
 
   // React to poll status.
   useEffect(() => {
-    if (phase !== "running" || !poll.data || !datasetId) return;
+    if (phase !== "running" || !poll.data || datasetIds.length === 0) return;
     const status = poll.data.status;
 
     if (DONE.has(status)) {
@@ -65,12 +69,16 @@ export function ScrapeModal({
       importingRef.current = true;
       setPhase("importing");
       importRun
-        .mutateAsync({ datasetId, max, nicheOnly, fileName: `BBB · ${search} · ${location}` })
+        .mutateAsync({ datasetIds, max, nicheOnly, fileName: `BBB · ${search} · ${location}` })
         .then((res) => {
           toast.success(
-            res.dropped
-              ? `Imported ${res.imported} leads · dropped ${res.dropped} off-niche.`
-              : `Imported ${res.imported} BBB leads.`,
+            [
+              `Imported ${res.imported} leads`,
+              res.review ? `${res.review} to review` : "",
+              res.dropped ? `dropped ${res.dropped} off-niche` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") + ".",
           );
           reset();
           onImported(res.sessionId);
@@ -99,7 +107,7 @@ export function ScrapeModal({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poll.data, phase, datasetId]);
+  }, [poll.data, phase, datasetIds]);
 
   async function run() {
     if (!search.trim() || !location.trim()) {
@@ -158,21 +166,30 @@ export function ScrapeModal({
               />
             </Field>
             <div className="-mt-1 flex flex-wrap gap-2">
-              {["Foundation Repair", "Waterproofing", "Crawl Space Repair"].map((k) => (
+              {[
+                ["All 3 niche terms", ALL_NICHE] as const,
+                ["Foundation Repair", "Foundation Repair"] as const,
+                ["Waterproofing", "Waterproofing"] as const,
+                ["Crawl Space Repair", "Crawl Space Repair"] as const,
+              ].map(([label, value]) => (
                 <button
-                  key={k}
-                  onClick={() => setSearch(k)}
+                  key={label}
+                  onClick={() => setSearch(value)}
                   className={
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition " +
-                    (search === k
+                    (search === value
                       ? "border-[#3BA3FF]/50 bg-[#1E88FF]/15 text-[#9fc8ff]"
                       : "border-white/12 bg-white/[0.05] text-muted-foreground hover:bg-white/10")
                   }
                 >
-                  {k}
+                  {label}
                 </button>
               ))}
             </div>
+            <p className="-mt-1 text-[11px] text-muted-foreground">
+              Tip: separate multiple searches with ";" — each runs as its own BBB scrape and
+              the results merge into one session, duplicates removed.
+            </p>
             <Field label="Location (city, state)">
               <input
                 value={location}
@@ -213,7 +230,7 @@ export function ScrapeModal({
               <span className="text-xs">
                 <span className="font-bold">Foundation niche only</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  Keep foundation repair, waterproofing & crawl-space pros. Drop general contractors, home builders, painters, etc.
+                  Keep foundation repair, waterproofing & crawl-space pros. Generic listings (e.g. "Contractor") come in marked Review; only clear off-niche (roofers, plumbers, etc.) is dropped.
                 </span>
               </span>
             </label>

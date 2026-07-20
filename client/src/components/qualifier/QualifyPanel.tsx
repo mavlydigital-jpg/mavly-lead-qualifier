@@ -191,7 +191,7 @@ export function QualifyPanel({
                 className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-sm font-bold text-primary-foreground shadow-[0_16px_34px_rgba(30,136,255,0.22)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
               >
                 {twilioBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                {twilioConfigured ? "Twilio check" : "Twilio not configured"}
+                {twilioConfigured ? "Phone check" : "No lookup configured"}
               </button>
               <div className="rounded-[18px] border border-white/[0.08] bg-white/[0.05] p-2.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Evidence</div>

@@ -10,6 +10,11 @@ type Phase = "idle" | "running" | "importing";
 const DONE = new Set(["SUCCEEDED"]);
 const FAILED = new Set(["FAILED"]);
 
+// One scrape, three niche searches: ";" splits into separate Maps queries
+// server-side, the row budget is shared, and duplicates aren't double-billed.
+// Tight terms = Google returns in-niche pros = fewer paid-then-dropped records.
+const ALL_NICHE = "Foundation Repair; Basement Waterproofing; Crawl Space Repair";
+
 export function ScrapeMapsModal({
   open,
   onClose,
@@ -19,7 +24,7 @@ export function ScrapeMapsModal({
   onClose: () => void;
   onImported: (sessionId: number) => void;
 }) {
-  const [search, setSearch] = useState("Foundation Repair");
+  const [search, setSearch] = useState(ALL_NICHE);
   const [location, setLocation] = useState("");
   const [max, setMax] = useState(100);
   const [nicheOnly, setNicheOnly] = useState(true);
@@ -64,9 +69,13 @@ export function ScrapeMapsModal({
         .mutateAsync({ runId, max, nicheOnly, fileName: `Maps · ${search} · ${location}` })
         .then((res) => {
           toast.success(
-            res.dropped
-              ? `Imported ${res.imported} leads · dropped ${res.dropped} off-niche.`
-              : `Imported ${res.imported} Google Maps leads.`,
+            [
+              `Imported ${res.imported} leads`,
+              res.review ? `${res.review} to review` : "",
+              res.dropped ? `dropped ${res.dropped} off-niche` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ") + ".",
           );
           reset();
           onImported(res.sessionId);
@@ -138,21 +147,30 @@ export function ScrapeMapsModal({
               />
             </Field>
             <div className="-mt-1 flex flex-wrap gap-2">
-              {["Foundation Repair", "Waterproofing", "Crawl Space Repair"].map((k) => (
+              {[
+                ["All 3 niche terms", ALL_NICHE] as const,
+                ["Foundation Repair", "Foundation Repair"] as const,
+                ["Waterproofing", "Basement Waterproofing"] as const,
+                ["Crawl Space Repair", "Crawl Space Repair"] as const,
+              ].map(([label, value]) => (
                 <button
-                  key={k}
-                  onClick={() => setSearch(k)}
+                  key={label}
+                  onClick={() => setSearch(value)}
                   className={
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition " +
-                    (search === k
+                    (search === value
                       ? "border-[#22C55E]/50 bg-[#16A34A]/15 text-[#9ff0b8]"
                       : "border-white/12 bg-white/[0.05] text-muted-foreground hover:bg-white/10")
                   }
                 >
-                  {k}
+                  {label}
                 </button>
               ))}
             </div>
+            <p className="-mt-1 text-[11px] text-muted-foreground">
+              Tip: separate multiple searches with ";" — tight niche terms keep off-niche
+              businesses (roofers, general contractors) out of the paid results.
+            </p>
             <Field label="Location (city, state)">
               <input
                 value={location}
@@ -181,7 +199,7 @@ export function ScrapeMapsModal({
               <span className="text-xs">
                 <span className="font-bold">Foundation niche only</span>
                 <span className="block text-[11px] text-muted-foreground">
-                  Keep foundation repair, waterproofing & crawl-space pros. Drop general contractors, home builders, painters, etc.
+                  Keep foundation repair, waterproofing & crawl-space pros. Generic listings (e.g. "Contractor") come in marked Review; only clear off-niche (roofers, plumbers, etc.) is dropped.
                 </span>
               </span>
             </label>

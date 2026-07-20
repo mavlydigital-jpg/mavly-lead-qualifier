@@ -38,5 +38,17 @@ CREATE TABLE IF NOT EXISTS "leads" (
   "updatedAt" timestamptz NOT NULL DEFAULT now()
 );
 
+-- Cache of paid phone lookups (Twilio / TextGrid), keyed by E.164 number, so
+-- the same number is never paid for twice across leads or sessions.
+CREATE TABLE IF NOT EXISTS "phone_lookups" (
+  "phone"          varchar(20) PRIMARY KEY,
+  "valid"          varchar(8)   NOT NULL DEFAULT 'unknown',
+  "lineType"       varchar(32)  NOT NULL DEFAULT '',
+  "carrier"        varchar(128) NOT NULL DEFAULT '',
+  "nationalFormat" varchar(32)  NOT NULL DEFAULT '',
+  "provider"       varchar(32)  NOT NULL DEFAULT 'twilio',
+  "checkedAt"      timestamptz  NOT NULL DEFAULT now()
+);
+
 CREATE INDEX IF NOT EXISTS "sessions_ownerOpenId_idx" ON "sessions" ("ownerOpenId");
 CREATE INDEX IF NOT EXISTS "leads_sessionId_idx"     ON "leads"    ("sessionId");
