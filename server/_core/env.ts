@@ -20,10 +20,17 @@ export const ENV = {
   apifyToken: process.env.APIFY_TOKEN ?? "",
   outscraperApiKey: process.env.OUTSCRAPER_API_KEY ?? "",
   // Outscraper's Phone Numbers Enricher is billed EXTRA per record at scrape
-  // time. Off by default — Veriphone classifies line types for free via the
-  // phone-check buttons. Set OUTSCRAPER_PHONE_ENRICH=true to re-enable.
+  // time. Off by default — Twilio classifies line types via the phone-check
+  // buttons. Set OUTSCRAPER_PHONE_ENRICH=true to re-enable.
   outscraperPhoneEnrich: process.env.OUTSCRAPER_PHONE_ENRICH === "true",
-  // Veriphone (https://veriphone.io) — the phone line-type lookup provider
-  // (free tier: 1,000/month, no card). This is the only lookup provider.
+  // Phone line-type / carrier lookup. Twilio Lookup v2 is tried first; if it's
+  // unavailable (unconfigured, suspended, error), Veriphone is the fallback.
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID ?? "",
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN ?? "",
   veriphoneApiKey: process.env.VERIPHONE_API_KEY ?? "",
+  // Google Sheets export — the full service-account JSON (one line) and the
+  // master tracker spreadsheet id. Share the sheet with the service account's
+  // client_email as Editor. Free (Google Sheets API needs no billing).
+  googleServiceAccountJson: process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "",
+  googleSheetId: process.env.GOOGLE_SHEET_ID ?? "",
 };

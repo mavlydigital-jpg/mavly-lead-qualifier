@@ -82,16 +82,16 @@ export function Sidebar({
   }, [leads, filter, query]);
 
   return (
-    <aside className="flex h-full min-h-0 flex-col gap-3 border-r border-white/[0.08] bg-[#071126]/54 p-3 backdrop-blur-2xl">
+    <aside className="flex h-full min-h-0 flex-col gap-3 border-r border-border bg-card p-3 backdrop-blur-2xl">
       <div className="glass-card rounded-[24px] p-3.5">
         <div className="mb-3 flex items-center gap-2.5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-xs font-black text-white shadow-[0_0_30px_rgba(30,136,255,0.35)]">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-primary text-xs font-black text-primary-foreground shadow-sm">
             M
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-sm font-extrabold tracking-tight">Mavly</span>
-              <Sparkles className="h-3 w-3 text-[#3BA3FF]" />
+              <Sparkles className="h-3 w-3 text-muted-foreground" />
             </div>
             <div className="truncate text-[11px] text-muted-foreground">{fileName || "No file loaded"}</div>
           </div>
@@ -102,7 +102,7 @@ export function Sidebar({
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             placeholder="Search company, phone, city…"
-            className="h-10 w-full rounded-2xl border border-white/[0.08] bg-[#0A142D]/80 pl-9 pr-3 text-xs text-[#EAF0FF] outline-none transition placeholder:text-muted-foreground/70 focus:border-[#3BA3FF]/60 focus:ring-2 focus:ring-[#1E88FF]/20"
+            className="h-10 w-full rounded-2xl border border-border bg-background pl-9 pr-3 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/30"
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -113,8 +113,8 @@ export function Sidebar({
               className={cn(
                 "rounded-full border px-3 py-1.5 text-[11px] font-bold transition active:scale-[0.95]",
                 filter === chip
-                  ? "border-[#3BA3FF]/40 bg-[#1E88FF]/20 text-[#EAF0FF] shadow-[0_0_24px_rgba(30,136,255,0.22)]"
-                  : "border-white/[0.08] bg-white/[0.04] text-muted-foreground hover:border-white/15 hover:bg-white/[0.07] hover:text-foreground",
+                  ? "border-ring bg-accent text-foreground shadow-sm"
+                  : "border-border bg-muted text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
               )}
             >
               {chip}
@@ -131,10 +131,10 @@ export function Sidebar({
       </div>
 
       <div className="glass-card min-h-0 flex-1 overflow-hidden rounded-[24px]">
-        <div className="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3 text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-[10px] font-extrabold uppercase tracking-[0.18em] text-muted-foreground">
           <ListChecks className="h-3.5 w-3.5" />
           Leads
-          <span className="ml-auto rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-black text-foreground">
+          <span className="ml-auto rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-black text-foreground">
             {filtered.length}
           </span>
         </div>
@@ -168,20 +168,20 @@ export function Sidebar({
       <div className="grid grid-cols-2 gap-2">
         <button
           onClick={onSwitchSession}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.05] text-[11px] font-bold text-muted-foreground transition hover:border-[#3BA3FF]/35 hover:bg-white/[0.08] hover:text-foreground"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-border bg-muted text-[11px] font-bold text-muted-foreground transition hover:border-ring hover:bg-accent hover:text-foreground"
         >
           <FolderOpen className="h-3.5 w-3.5" /> Sessions
         </button>
         <button
           onClick={onUpload}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-[11px] font-bold text-white shadow-[0_16px_32px_rgba(30,136,255,0.24)] transition hover:brightness-110 active:scale-[0.98]"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-primary text-[11px] font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98]"
         >
           <UploadCloud className="h-3.5 w-3.5" /> New
         </button>
       </div>
       <button
         onClick={onReset}
-        className="rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-[11px] font-semibold text-muted-foreground transition hover:border-white/15 hover:bg-white/[0.07] hover:text-foreground"
+        className="rounded-2xl border border-border bg-muted px-3 py-2 text-[11px] font-semibold text-muted-foreground transition hover:border-border hover:bg-accent hover:text-foreground"
       >
         Switch session
       </button>
@@ -190,10 +190,10 @@ export function Sidebar({
 }
 
 const gradeBadge: Record<string, string> = {
-  good: "bg-emerald-400/12 text-emerald-300",
-  warn: "bg-amber-400/12 text-amber-300",
-  bad: "bg-[#FF2E63]/12 text-[#ff7a9c]",
-  blue: "bg-[#1E88FF]/14 text-[#8bc5ff]",
+  good: "bg-muted text-foreground",
+  warn: "bg-muted text-foreground",
+  bad: "bg-destructive/10 text-destructive",
+  blue: "bg-accent text-foreground",
 };
 
 function SidebarLeadItem({
@@ -213,8 +213,8 @@ function SidebarLeadItem({
       className={cn(
         "group flex flex-col gap-1 rounded-[18px] border px-3 py-2.5 text-left transition-all active:scale-[0.99]",
         active
-          ? "blue-glow border-[#3BA3FF]/38 bg-[#1E88FF]/14"
-          : "border-white/[0.06] bg-[#101832]/52 hover:border-white/12 hover:bg-[#141C38]/80",
+          ? "blue-glow border-ring bg-accent"
+          : "border-border bg-card hover:border-border hover:bg-accent",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -244,12 +244,12 @@ function StatTile({
 }) {
   const toneClass =
     tone === "good"
-      ? "text-emerald-300"
+      ? "text-foreground"
       : tone === "bad"
-        ? "text-[#ff7a9c]"
+        ? "text-destructive"
         : "text-foreground";
   return (
-    <div className="glass-card-soft rounded-[16px] px-2 py-2 transition hover:bg-white/[0.07]">
+    <div className="glass-card-soft rounded-[16px] px-2 py-2 transition hover:bg-accent">
       <div className="truncate text-[8px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </div>
@@ -262,10 +262,10 @@ function StatTile({
 
 function GradeDot({ tone }: { tone: "good" | "warn" | "bad" | "blue" }) {
   const map: Record<string, string> = {
-    good: "bg-emerald-500",
-    warn: "bg-amber-500",
-    bad: "bg-rose-500",
-    blue: "bg-sky-500",
+    good: "bg-primary",
+    warn: "bg-primary",
+    bad: "bg-destructive",
+    blue: "bg-primary",
   };
   return <span className={cn("h-2 w-2 shrink-0 rounded-full", map[tone])} />;
 }

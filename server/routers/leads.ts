@@ -43,6 +43,12 @@ import {
   qaFromMapsItem,
   MAPS_HEADERS,
 } from "../_core/outscraper";
+import {
+  sheetsConfigured,
+  exportLeadsToSheet,
+  isSmsLead,
+  isCallLead,
+} from "../_core/googleSheets";
 
 // Tolerant enum: accepts "" / null / undefined and maps to the chosen default.
 // Several UI toggles emit "" when the user deselects an option. Without this,
@@ -112,7 +118,7 @@ function toLeadRecord(row: {
 }
 
 export const leadsRouter = router({
-  // "Configured" means a Veriphone key is available. The UI buttons key off this.
+  // "Configured" means Twilio credentials are available. The UI buttons key off this.
   lookupStatus: protectedProcedure.query(() => ({
     configured: lookupConfigured(),
   })),
@@ -124,6 +130,66 @@ export const leadsRouter = router({
   outscraperStatus: protectedProcedure.query(() => ({
     configured: outscraperConfigured(),
   })),
+
+  // Whether the Google Sheets export is wired up (service account + sheet id).
+  sheetsStatus: protectedProcedure.query(() => ({
+    configured: sheetsConfigured(),
+  })),
+
+  // Push a session's leads straight into the master tracker sheet, routed by
+  // state into each state's tab. scope filters which leads go: kept (default),
+  // sms (mobile), call (landline/VoIP), or all.
+  exportToSheet: protectedProcedure
+    .input(
+      z.object({
+        sessionId: z.number().int(),
+        scope: z.enum(["kept", "sms", "call", "all"]).default("kept"),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!sheetsConfigured()) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Google Sheet export isn't configured (service account + sheet id).",
+        });
+      }
+      const session = await getSession(ctx.user.openId, input.sessionId);
+      ensureOwned(session);
+      const rows = await listLeadsBySession(input.sessionId);
+      const all = rows.map(toLeadRecord);
+      let records = all;
+      if (input.scope === "sms") records = all.filter(isSmsLead);
+      else if (input.scope === "call") records = all.filter(isCallLead);
+      else if (input.scope === "kept") records = all.filter((l) => !l.qa.removed);
+      if (!records.length) {
+        // Give a real diagnosis instead of a dead-end error: show what the
+        // saved data actually looks like so the operator knows why.
+        const kept = all.filter((l) => !l.qa.removed);
+        const smsN = kept.filter(isSmsLead).length;
+        const callN = kept.filter(isCallLead).length;
+        const byType: Record<string, number> = {};
+        for (const l of kept) {
+          const t = l.qa.phoneType || "Unknown";
+          byType[t] = (byType[t] || 0) + 1;
+        }
+        const typeBreak =
+          Object.entries(byType)
+            .map(([t, n]) => `${n} ${t}`)
+            .join(", ") || "none";
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message:
+            `No ${input.scope.toUpperCase()} leads to push. Of ${kept.length} kept: ${smsN} SMS-eligible, ${callN} Call-eligible ` +
+            `· phone types: ${typeBreak}. If these should be SMS, run a Bulk phone check first (Mobile → SMS), ` +
+            `or push the Call list instead.`,
+        });
+      }
+      try {
+        return await exportLeadsToSheet(records);
+      } catch (e: any) {
+        throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message || "Google Sheet export failed." });
+      }
+    }),
 
   // Kick off an Outscraper Google Maps search. Returns a run id the client
   // polls. Async because a scrape can outlast the serverless timeout.
@@ -470,7 +536,7 @@ export const leadsRouter = router({
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need a Veriphone API key).",
+          message: "No lookup provider configured (need Twilio credentials).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -519,7 +585,7 @@ export const leadsRouter = router({
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need a Veriphone API key).",
+          message: "No lookup provider configured (need Twilio credentials).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -532,17 +598,20 @@ export const leadsRouter = router({
             !l.qa.removed &&
             !l.qa.phoneEvidence &&
             // Skip leads Outscraper's Phone Enricher already classified at
-            // scrape time — running Veriphone on them fetches the same line-type
+            // scrape time — running Twilio on them fetches the same line-type
             // data a second time. The single-lead recheck button remains the
             // manual override for any lead the enricher got wrong.
             !l.qa.outscraperLineType &&
             Boolean(leadPhone(l)),
         );
 
-      // Run lookups only — never write qa server-side. Client receives the
-      // patches and applies them through the autosave queue so unsaved local
-      // edits on other fields aren't clobbered.
+      // Look up AND persist server-side. Auto-tagging a whole list of leads
+      // from the browser can't be trusted to save every row (batch autosave
+      // races), so the bulk check now writes the classification + channel tag
+      // straight to the DB. Mobile → SMS, VoIP/Landline → Call. The patches are
+      // still returned so the client updates the panel instantly.
       let failed = 0;
+      let tagged = 0;
       const patches: { leadId: number; patch: Partial<LeadQa> }[] = [];
       const BATCH = 8;
       for (let i = 0; i < pending.length; i += BATCH) {
@@ -558,6 +627,15 @@ export const leadsRouter = router({
               return null;
             }
             const phoneType = mapLineType(result.line_type);
+            // Channel auto-tag: Mobile is textable (SMS), everything else valid
+            // is call-only. This is what the SMS/Call export & sheet push read.
+            const autoTag: Partial<LeadQa> =
+              phoneType === "Mobile"
+                ? { smsTag: true, callTag: false, status: "Qualified" }
+                : phoneType === "VoIP" || phoneType === "Landline" || phoneType === "Toll-free"
+                  ? { callTag: true, smsTag: false, status: "Qualified" }
+                  : {};
+            if (Object.keys(autoTag).length) tagged++;
             const patch: Partial<LeadQa> = {
               phoneType,
               phoneValid:
@@ -571,15 +649,48 @@ export const leadsRouter = router({
               ]
                 .filter(Boolean)
                 .join(" · "),
-              // VoIP → route to calling (texts unreliable on VoIP).
-              ...channelPatchForPhoneType(phoneType),
+              ...autoTag,
             };
+            // Persist the merged qa so the tag is durable, not just in the browser.
+            const merged: LeadQa = {
+              ...lead.qa,
+              ...patch,
+              lastUpdated: new Date().toISOString(),
+            };
+            await updateLeadQa(lead.id, merged);
             return { leadId: lead.id, patch };
           }),
         );
         for (const r of results) if (r) patches.push(r);
       }
-      return { total: pending.length, checked: patches.length, failed, patches };
+      return { total: pending.length, checked: patches.length, failed, tagged, patches };
+    }),
+
+  // Force-tag every kept lead in a session as SMS or Call, no phone API needed.
+  // For pre-sorted lists (e.g. a list the operator already knows is all mobile)
+  // or when the lookup providers are unavailable. Writes straight to the DB.
+  tagAll: protectedProcedure
+    .input(z.object({ sessionId: z.number().int(), channel: z.enum(["sms", "call"]) }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await getSession(ctx.user.openId, input.sessionId);
+      ensureOwned(session);
+      const rows = await listLeadsBySession(input.sessionId);
+      const records = rows
+        .map(toLeadRecord)
+        .filter((l) => !l.qa.removed && Boolean(leadPhone(l)));
+      let tagged = 0;
+      for (const l of records) {
+        const merged: LeadQa = {
+          ...l.qa,
+          smsTag: input.channel === "sms",
+          callTag: input.channel === "call",
+          status: "Qualified",
+          lastUpdated: new Date().toISOString(),
+        };
+        await updateLeadQa(l.id, merged);
+        tagged++;
+      }
+      return { tagged };
     }),
 
   dedup: protectedProcedure

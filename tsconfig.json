@@ -31,5 +31,13 @@
     "drizzle/**/*.ts",
     ".next/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "build", "dist", ".next", "**/*.test.ts"]
+  "exclude": [
+    "node_modules",
+    "build",
+    "dist",
+    ".next",
+    "**/*.test.ts",
+    "**/_to_delete/**",
+    "client/src/pages/ComponentShowcase.tsx"
+  ]
 }

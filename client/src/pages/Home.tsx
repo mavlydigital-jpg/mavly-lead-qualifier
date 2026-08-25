@@ -15,8 +15,24 @@ import { ScrapeModal } from "@/components/qualifier/ScrapeModal";
 import { ScrapeMapsModal } from "@/components/qualifier/ScrapeMapsModal";
 import { FILTER_CHIPS } from "@shared/qualify";
 import { toast } from "sonner";
-import { Loader2, Menu, ScanSearch, Copy as CopyIcon, ShieldCheck, LogIn, LogOut, Globe, MapPin, X } from "lucide-react";
+import { Loader2, Menu, ScanSearch, Copy as CopyIcon, ShieldCheck, LogIn, LogOut, Globe, MapPin, X, Sun, Moon, MessageSquare, PhoneCall } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/contexts/ThemeContext";
+
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  if (!toggleTheme) return null;
+  return (
+    <button
+      onClick={toggleTheme}
+      title={theme === "dark" ? "Switch to light" : "Switch to dark"}
+      aria-label="Toggle theme"
+      className="grid h-9 w-9 place-items-center rounded-full border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
+  );
+}
 
 type FilterValue = (typeof FILTER_CHIPS)[number];
 const STORAGE_KEY = "mavly-current-session";
@@ -46,6 +62,7 @@ export default function Home() {
   const phoneLookup = trpc.leads.phoneLookup.useMutation();
   const phoneBulk = trpc.leads.phoneBulkLookup.useMutation();
   const dedup = trpc.leads.dedup.useMutation();
+  const tagAll = trpc.leads.tagAll.useMutation();
 
   useEffect(() => {
     if (sessionId != null) window.localStorage.setItem(STORAGE_KEY, String(sessionId));
@@ -221,15 +238,19 @@ export default function Home() {
       { sessionId },
       {
         onSuccess: (r) => {
-          // Apply each patch through patchQa — same autosave path,
-          // no overwrites of local edits on other fields.
+          // Patches already carry the SMS/Call tag (applied + saved server-side).
+          // Apply them locally for an instant panel update, then re-pull from the
+          // server so the UI matches exactly what was persisted.
           for (const p of r.patches || []) patchQa(p.leadId, p.patch);
-          toast.success(`Bulk check done: ${r.checked} checked, ${r.failed} failed of ${r.total}.`);
+          refetch();
+          toast.success(
+            `Bulk check done: ${r.checked} checked · ${(r as any).tagged ?? 0} tagged SMS/Call.`,
+          );
         },
         onError: (e) => toast.error(e.message),
       },
     );
-  }, [sessionId, phoneBulk, patchQa]);
+  }, [sessionId, phoneBulk, patchQa, refetch]);
 
   const runDedup = useCallback(() => {
     if (sessionId == null) return;
@@ -245,6 +266,23 @@ export default function Home() {
     );
   }, [sessionId, dedup, refetch]);
 
+  const runTagAll = useCallback(
+    (channel: "sms" | "call") => {
+      if (sessionId == null) return;
+      tagAll.mutate(
+        { sessionId, channel },
+        {
+          onSuccess: (r) => {
+            refetch();
+            toast.success(`Tagged ${r.tagged} leads as ${channel.toUpperCase()}.`);
+          },
+          onError: (e) => toast.error(e.message),
+        },
+      );
+    },
+    [sessionId, tagAll, refetch],
+  );
+
   if (loading) {
     return (
       <div className="grid min-h-screen place-items-center">
@@ -257,7 +295,7 @@ export default function Home() {
     return (
       <div className="grid min-h-screen place-items-center px-4">
         <div className="glass-card w-full max-w-md rounded-[28px] p-8 text-center">
-          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-2xl font-black text-white shadow-[0_18px_42px_rgba(30,136,255,0.28)]">
+          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-primary text-2xl font-black text-primary-foreground shadow-sm">
             M
           </div>
           <h1 className="text-2xl font-black tracking-tight">Mavly Lead Qualifier</h1>
@@ -267,7 +305,7 @@ export default function Home() {
           </p>
           <a
             href={getLoginUrl()}
-            className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-sm font-bold text-primary-foreground shadow-[0_16px_34px_rgba(30,136,255,0.28)] transition hover:brightness-110 active:scale-[0.98]"
+            className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98]"
           >
             <LogIn className="h-4 w-4" /> Sign in
           </a>
@@ -351,12 +389,12 @@ export default function Home() {
           <Dropzone onFile={handleFile} busy={uploadBusy} />
           <div className="mx-auto mt-4 flex max-w-md flex-col items-center gap-2 px-4 text-center">
             <div className="flex w-full items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
+              <span className="h-px flex-1 bg-muted" /> or <span className="h-px flex-1 bg-muted" />
             </div>
             <button
               onClick={() => setScrapeOpen(true)}
               disabled={!scrapeStatusQuery.data?.configured}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.06] text-sm font-bold transition hover:bg-white/10 active:scale-[0.98] disabled:opacity-40"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-muted text-sm font-bold transition hover:bg-accent active:scale-[0.98] disabled:opacity-40"
             >
               <Globe className="h-4 w-4" />
               {scrapeStatusQuery.data?.configured ? "Scrape leads from BBB" : "BBB scraper not configured"}
@@ -364,7 +402,7 @@ export default function Home() {
             <button
               onClick={() => setScrapeMapsOpen(true)}
               disabled={!outscraperStatusQuery.data?.configured}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.06] text-sm font-bold transition hover:bg-white/10 active:scale-[0.98] disabled:opacity-40"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-muted text-sm font-bold transition hover:bg-accent active:scale-[0.98] disabled:opacity-40"
             >
               <MapPin className="h-4 w-4" />
               {outscraperStatusQuery.data?.configured
@@ -382,7 +420,7 @@ export default function Home() {
           {mobileSidebar && (
             <div className="fixed inset-0 z-50 flex lg:hidden">
               <div className="flex-1 bg-black/35 backdrop-blur-sm" onClick={() => setMobileSidebar(false)} />
-              <div className="flex w-[320px] max-w-[85%] flex-col gap-3 border-l border-white/12 bg-background/90 p-3 shadow-2xl backdrop-blur-xl">
+              <div className="flex w-[320px] max-w-[85%] flex-col gap-3 border-l border-border bg-background/90 p-3 shadow-2xl backdrop-blur-xl">
                 <div className="flex justify-end">
                   <button
                     onClick={() => setMobileSidebar(false)}
@@ -400,7 +438,7 @@ export default function Home() {
             <TopBar
               user={user}
               onMenu={() => setMobileSidebar(true)}
-              exportBar={<ExportBar leads={leads} headers={headers} fileName={fileName} />}
+              exportBar={<ExportBar leads={leads} headers={headers} fileName={fileName} sessionId={sessionId} />}
               tools={
                 <>
                   <ToolButton
@@ -427,6 +465,18 @@ export default function Home() {
                     busy={dedup.isPending}
                     icon={<CopyIcon className="h-4 w-4" />}
                     label="Remove duplicates"
+                  />
+                  <ToolButton
+                    onClick={() => runTagAll("sms")}
+                    busy={tagAll.isPending}
+                    icon={<MessageSquare className="h-4 w-4" />}
+                    label="Tag all SMS"
+                  />
+                  <ToolButton
+                    onClick={() => runTagAll("call")}
+                    busy={tagAll.isPending}
+                    icon={<PhoneCall className="h-4 w-4" />}
+                    label="Tag all Call"
                   />
                 </>
               }
@@ -492,11 +542,11 @@ function TopBar({
   onMenu: (() => void) | null;
 }) {
   return (
-    <header className="z-20 flex min-h-[68px] flex-wrap items-center gap-2 border-b border-white/[0.08] bg-[#071126]/70 px-4 py-3 backdrop-blur-2xl sm:px-5">
+    <header className="z-20 flex min-h-[68px] flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-3 backdrop-blur-2xl sm:px-5">
       {onMenu && (
         <button
           onClick={onMenu}
-          className="grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-white/10 transition hover:bg-white/15 lg:hidden"
+          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-muted transition hover:bg-accent lg:hidden"
         >
           <Menu className="h-4 w-4" />
         </button>
@@ -505,29 +555,30 @@ function TopBar({
         <img
           src="/logo.svg"
           alt="Mavly"
-          className="h-9 w-9 rounded-xl shadow-[0_0_22px_rgba(30,136,255,0.35)]"
+          className="h-9 w-9 rounded-xl shadow-sm"
         />
         <span className="hidden text-sm font-black tracking-tight sm:inline">Mavly</span>
-        <div className="hidden items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 sm:flex">
+        <div className="hidden items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-foreground sm:flex">
           <span className="relative grid h-1.5 w-1.5 place-items-center">
-            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-50" />
-            <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="absolute inset-0 animate-ping rounded-full bg-primary opacity-50" />
+            <span className="relative h-1.5 w-1.5 rounded-full bg-primary" />
           </span>
           <ShieldCheck className="h-3 w-3" /> Synced
         </div>
       </div>
       {tools}
       {exportBar}
-      <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 shadow-sm backdrop-blur transition hover:bg-white/10 sm:flex">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-[#1E88FF] text-[11px] font-black text-primary-foreground shadow-[0_0_22px_rgba(30,136,255,0.42)]">
+      <div className="hidden items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 shadow-sm backdrop-blur transition hover:bg-accent sm:flex">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-[11px] font-black text-primary-foreground shadow-sm">
           {(user?.name || "U").slice(0, 1).toUpperCase()}
         </span>
         <span className="max-w-[120px] truncate text-xs font-semibold">{user?.name || "User"}</span>
       </div>
+      <ThemeToggle />
       <a
         href="/api/logout"
         title="Log out"
-        className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+        className="grid h-9 w-9 place-items-center rounded-full border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground"
       >
         <LogOut className="h-4 w-4" />
       </a>
@@ -553,7 +604,7 @@ function ToolButton({
       onClick={onClick}
       disabled={busy || disabled}
       className={cn(
-        "flex h-10 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 text-xs font-bold shadow-sm backdrop-blur transition hover:border-[#3BA3FF]/40 hover:bg-white/10 active:scale-[0.98] disabled:opacity-40",
+        "flex h-10 items-center gap-2 rounded-2xl border border-border bg-muted px-3.5 text-xs font-bold shadow-sm backdrop-blur transition hover:border-ring hover:bg-accent active:scale-[0.98] disabled:opacity-40",
       )}
       title={disabled ? "Phone lookup not configured" : label}
     >
@@ -586,7 +637,7 @@ function EmptySession({
           <button
             onClick={onScrape}
             disabled={!scrapeConfigured}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-4 text-sm font-bold transition hover:bg-white/10 active:scale-[0.98] disabled:opacity-40"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-muted px-4 text-sm font-bold transition hover:bg-accent active:scale-[0.98] disabled:opacity-40"
           >
             <Globe className="h-4 w-4" />
             {scrapeConfigured ? "Scrape from BBB" : "BBB not configured"}

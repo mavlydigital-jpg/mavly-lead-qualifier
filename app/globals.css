@@ -43,74 +43,91 @@
 }
 
 :root {
-  --primary: #1e88ff;
-  --primary-foreground: #eaf0ff;
-  --sidebar-primary: #1e88ff;
-  --sidebar-primary-foreground: #eaf0ff;
-  --chart-1: oklch(0.56 0.18 25);
-  --chart-2: oklch(0.62 0.15 155);
-  --chart-3: oklch(0.58 0.14 245);
-  --chart-4: oklch(0.78 0.15 78);
-  --chart-5: oklch(0.62 0.16 330);
   --radius: 0.75rem;
-  --background: #050b1f;
-  --foreground: #eaf0ff;
-  --card: #101832cc;
-  --card-foreground: #eaf0ff;
-  --popover: #101832f2;
-  --popover-foreground: #eaf0ff;
-  --secondary: #141c38cc;
-  --secondary-foreground: #d8e2ff;
-  --muted: #19213dcc;
-  --muted-foreground: #8f9bb7;
-  --accent: #19213dcc;
-  --accent-foreground: #eaf0ff;
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: rgba(255,255,255,0.08);
-  --input: rgba(255,255,255,0.1);
-  --ring: #3ba3ff;
-  --sidebar: #0b132bcc;
-  --sidebar-foreground: #eaf0ff;
-  --sidebar-accent: #19213dcc;
-  --sidebar-accent-foreground: #eaf0ff;
-  --sidebar-border: rgba(255,255,255,0.08);
-  --sidebar-ring: #3ba3ff;
+
+  /* Mavly brand — black ink on white. Monochrome, no blue. */
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+
+  --primary: #0a0a0a;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f4f4f5;
+  --secondary-foreground: #0a0a0a;
+  --muted: #f5f5f5;
+  --muted-foreground: #6b6b6f;
+  --accent: #efefef;
+  --accent-foreground: #0a0a0a;
+
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #0a0a0a;
+
+  --chart-1: #0a0a0a;
+  --chart-2: #52525b;
+  --chart-3: #a1a1aa;
+  --chart-4: #d4d4d8;
+  --chart-5: #71717a;
+
+  --sidebar: #fafafa;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-primary: #0a0a0a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efefef;
+  --sidebar-accent-foreground: #0a0a0a;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #0a0a0a;
 }
 
 .dark {
-  --primary: oklch(0.62 0.21 257);
-  --primary-foreground: oklch(0.98 0.01 257);
-  --sidebar-primary: oklch(0.62 0.21 257);
-  --sidebar-primary-foreground: oklch(0.98 0.01 257);
-  --background: oklch(0.16 0.012 265);
-  --foreground: oklch(0.92 0.008 265);
-  --card: oklch(0.205 0.014 265);
-  --card-foreground: oklch(0.92 0.008 265);
-  --popover: oklch(0.205 0.014 265);
-  --popover-foreground: oklch(0.92 0.008 265);
-  --secondary: oklch(0.255 0.016 265);
-  --secondary-foreground: oklch(0.82 0.008 265);
-  --muted: oklch(0.255 0.016 265);
-  --muted-foreground: oklch(0.66 0.014 265);
-  --accent: oklch(0.3 0.04 257);
-  --accent-foreground: oklch(0.95 0.008 265);
-  --destructive: oklch(0.62 0.21 18);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.62 0.21 257);
-  --chart-1: oklch(0.62 0.21 257);
-  --chart-2: oklch(0.7 0.16 195);
-  --chart-3: oklch(0.68 0.18 145);
-  --chart-4: oklch(0.75 0.16 75);
-  --chart-5: oklch(0.62 0.22 18);
-  --sidebar: oklch(0.185 0.013 265);
-  --sidebar-foreground: oklch(0.92 0.008 265);
-  --sidebar-accent: oklch(0.3 0.04 257);
-  --sidebar-accent-foreground: oklch(0.97 0.008 265);
-  --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.62 0.21 257);
+  /* Mavly brand — white ink on true black. Monochrome, no blue. */
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+
+  --card: #141414;
+  --card-foreground: #fafafa;
+  --popover: #141414;
+  --popover-foreground: #fafafa;
+
+  --primary: #ffffff;
+  --primary-foreground: #0a0a0a;
+
+  --secondary: #1c1c1c;
+  --secondary-foreground: #fafafa;
+  --muted: #1a1a1a;
+  --muted-foreground: #a1a1aa;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+
+  --destructive: #f04438;
+  --destructive-foreground: #0a0a0a;
+
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #fafafa;
+
+  --chart-1: #fafafa;
+  --chart-2: #d4d4d8;
+  --chart-3: #a1a1aa;
+  --chart-4: #71717a;
+  --chart-5: #52525b;
+
+  --sidebar: #101010;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #fafafa;
 }
 
 @layer base {
@@ -126,21 +143,17 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image:
-      radial-gradient(900px circle at 18% 0%, rgba(30, 136, 255, 0.22), transparent 44%),
-      radial-gradient(740px circle at 92% 10%, rgba(59, 163, 255, 0.14), transparent 40%),
-      linear-gradient(135deg, #050b1f 0%, #061126 42%, #020617 100%);
     background-attachment: fixed;
     letter-spacing: 0;
     overflow-x: hidden;
   }
   ::selection {
-    background: oklch(0.72 0.16 210 / 0.3);
-    color: oklch(0.98 0.01 260);
+    background: var(--foreground);
+    color: var(--background);
   }
   ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-thumb { background: oklch(1 0 0 / 0.22); border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: oklch(1 0 0 / 0.34); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-corner { background: transparent; }
   @keyframes fadeUp {
@@ -165,49 +178,33 @@
 }
 
 @layer components {
+  /* Flat, monochrome surfaces — no glass, no blur, no glow. */
   .dashboard-shell {
-    border: 1px solid rgba(255,255,255,0.08);
-    background:
-      linear-gradient(145deg, rgba(16,24,50,0.78), rgba(5,11,31,0.92)),
-      radial-gradient(680px circle at 42% -10%, rgba(30,136,255,0.16), transparent 48%);
-    box-shadow: 0 28px 90px rgba(0,0,0,0.42);
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
   }
 
   .glass-card {
-    border: 1px solid rgba(255,255,255,0.08);
-    background: linear-gradient(180deg, rgba(20,28,56,0.86), rgba(16,24,50,0.78));
-    box-shadow: 0 20px 60px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.05);
-    backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   }
 
   .glass-card-soft {
-    border: 1px solid rgba(255,255,255,0.07);
-    background: rgba(25,33,61,0.52);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    background: var(--muted);
   }
 
   .blue-glow {
-    box-shadow: 0 0 0 1px rgba(59,163,255,0.34), 0 18px 42px rgba(30,136,255,0.18);
+    box-shadow: 0 0 0 1px var(--ring);
   }
 
-  /**
-   * Custom container utility that centers content and adds responsive padding.
-   *
-   * This overrides Tailwind's default container behavior to:
-   * - Auto-center content (mx-auto)
-   * - Add responsive horizontal padding
-   * - Set max-width for large screens
-   *
-   * Usage: <div className="container">...</div>
-   *
-   * For custom widths, use max-w-* utilities directly:
-   * <div className="max-w-6xl mx-auto px-4">...</div>
-   */
   .container {
     width: 100%;
     margin-left: auto;
     margin-right: auto;
-    padding-left: 1rem; /* 16px - mobile padding */
+    padding-left: 1rem;
     padding-right: 1rem;
   }
 
@@ -218,16 +215,16 @@
 
   @media (min-width: 640px) {
     .container {
-      padding-left: 1.5rem; /* 24px - tablet padding */
+      padding-left: 1.5rem;
       padding-right: 1.5rem;
     }
   }
 
   @media (min-width: 1024px) {
     .container {
-      padding-left: 2rem; /* 32px - desktop padding */
+      padding-left: 2rem;
       padding-right: 2rem;
-      max-width: 1280px; /* Standard content width */
+      max-width: 1280px;
     }
   }
 }

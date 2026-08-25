@@ -171,19 +171,17 @@ export { findField };
 export function qaScore(lead: LeadRecord): number {
   if (lead.qa.removed) return 0;
   let score = 0;
-  if (lead.qa.phoneType === "Mobile") score += 25;
-  if (lead.qa.phoneType === "VoIP") score += 12;
-  if (lead.qa.phoneType === "Toll-free") score += 8;
-  if (lead.qa.phoneType === "Landline") score -= 18;
-  if (lead.qa.phoneValid === "No") score -= 35;
-  if (lead.qa.runningAds === "Yes") score += 18;
-  if (lead.qa.runningAds === "No") score += 6;
-  if (lead.qa.metaAds === "Yes") score += 22;
-  if (lead.qa.metaAds === "No") score += 6;
-  score += Number(lead.qa.gbpScore || 0) * 7;
-  if (lead.qa.fitRating === "Hot") score += 20;
-  if (lead.qa.fitRating === "Warm") score += 12;
-  if (lead.qa.fitRating === "Cold") score += 3;
+  // Phone line type is the primary signal — mobile leads are the most valuable
+  // (textable), landlines the least.
+  if (lead.qa.phoneType === "Mobile") score += 45;
+  if (lead.qa.phoneType === "VoIP") score += 22;
+  if (lead.qa.phoneType === "Toll-free") score += 15;
+  if (lead.qa.phoneType === "Landline") score -= 20;
+  if (lead.qa.phoneValid === "No") score -= 40;
+  // Manual fit rating is the other half of the score.
+  if (lead.qa.fitRating === "Hot") score += 40;
+  if (lead.qa.fitRating === "Warm") score += 24;
+  if (lead.qa.fitRating === "Cold") score += 6;
   return Math.max(0, Math.min(100, score));
 }
 
@@ -208,19 +206,9 @@ export type ChecklistItem = { label: string; done: boolean };
 
 export function checklistItems(lead: LeadRecord): ChecklistItem[] {
   const phoneDone = lead.qa.phoneType !== "Unknown" || Boolean(lead.qa.phoneEvidence);
-  const gbpDone = Boolean(lead.qa.gbpScore || lead.qa.googleRating || lead.qa.reviewCount || lead.qa.gbpNotes);
-  const googleDone =
-    lead.qa.runningAds !== "Unknown" ||
-    Boolean(lead.qa.googleActiveAdCount || lead.qa.googleAdFormats || lead.qa.googleAdsNotes);
-  const metaDone =
-    lead.qa.metaAds !== "Unknown" ||
-    Boolean(lead.qa.metaActiveAdCount || lead.qa.metaOfferAngle || lead.qa.metaNotes);
   const finalDone = lead.qa.status === "Qualified" || lead.qa.removed || lead.qa.fitRating !== "Unrated";
   return [
     { label: "Phone checked", done: phoneDone },
-    { label: "GBP checked", done: gbpDone },
-    { label: "Google Ads checked", done: googleDone },
-    { label: "Meta Ads checked", done: metaDone },
     { label: "Final decision", done: finalDone },
   ];
 }
@@ -233,7 +221,7 @@ export function checklistSummary(lead: LeadRecord) {
 
 export function completionScore(lead: LeadRecord): number {
   return (
-    [leadOwner(lead), leadPhone(lead), leadWebsite(lead), leadCity(lead), lead.qa.phoneEvidence, lead.qa.gbpScore]
+    [leadOwner(lead), leadPhone(lead), leadWebsite(lead), leadCity(lead), lead.qa.phoneEvidence]
       .filter(Boolean).length + (lead.qa.status === "Qualified" ? 2 : 0)
   );
 }

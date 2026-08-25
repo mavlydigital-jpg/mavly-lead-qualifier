@@ -19,9 +19,9 @@ export function normalizePhone(value: string): string {
   return raw;
 }
 
-// A lookup path is available when a Veriphone key is configured.
+// A lookup path is available when EITHER Twilio or Veriphone is configured.
 export function lookupConfigured(): boolean {
-  return Boolean(ENV.veriphoneApiKey);
+  return Boolean((ENV.twilioAccountSid && ENV.twilioAuthToken) || ENV.veriphoneApiKey);
 }
 
 // How long a cached answer stays fresh. Line types rarely change (a number
@@ -30,7 +30,7 @@ const CACHE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 export type CachedLookupResult = LookupResult & { fromCache: boolean };
 
-// Cache-first lookup: checks the phone_lookups table before calling Veriphone.
+// Cache-first lookup: checks the phone_lookups table before calling Twilio.
 // Every successful lookup is written back, so each unique number costs at most
 // one API call per 90 days — across all leads, sessions and re-scrapes.
 export async function cachedLookup(phone: string): Promise<CachedLookupResult> {
@@ -52,9 +52,23 @@ export async function cachedLookup(phone: string): Promise<CachedLookupResult> {
     }
   }
 
-  // Veriphone is the only lookup provider.
-  const { veriphoneLookup } = await import("./veriphone");
-  const result = await veriphoneLookup(phone);
+  // Provider chain: Twilio first, then fall back to Veriphone if Twilio isn't
+  // configured OR fails (e.g. suspended account, network). Whichever answers
+  // first with ok:true wins; its name is recorded on the cache row.
+  let result: LookupResult = { ok: false, error: "No phone lookup provider configured." };
+  let usedProvider = "";
+
+  if (ENV.twilioAccountSid && ENV.twilioAuthToken) {
+    const { twilioLookup } = await import("./twilio");
+    result = await twilioLookup(phone);
+    usedProvider = "twilio";
+  }
+
+  if (!result.ok && ENV.veriphoneApiKey) {
+    const { veriphoneLookup } = await import("./veriphone");
+    result = await veriphoneLookup(phone);
+    usedProvider = "veriphone";
+  }
 
   if (result.ok && normalized.startsWith("+")) {
     await upsertPhoneLookup({
@@ -63,7 +77,7 @@ export async function cachedLookup(phone: string): Promise<CachedLookupResult> {
       lineType: result.line_type || "",
       carrier: result.carrier || "",
       nationalFormat: result.national_format || "",
-      provider: "veriphone",
+      provider: usedProvider,
     });
   }
   return { ...result, fromCache: false };

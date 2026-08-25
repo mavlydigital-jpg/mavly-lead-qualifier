@@ -38,7 +38,7 @@ export default function LoginPage() {
         <img
           src="/logo.svg"
           alt="Mavly"
-          className="mx-auto mb-5 h-16 w-16 rounded-2xl shadow-[0_18px_42px_rgba(30,136,255,0.28)]"
+          className="mx-auto mb-5 h-16 w-16 rounded-2xl shadow-sm"
         />
         <h1 className="text-2xl font-black tracking-tight">Mavly Lead Qualifier</h1>
         <p className="mt-2 text-sm text-muted-foreground">Enter the team password to continue.</p>
@@ -50,13 +50,13 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
             autoFocus
-            className="h-11 w-full rounded-2xl border border-white/[0.1] bg-[#0A142D]/70 px-4 text-sm text-[#EAF0FF] outline-none placeholder:text-muted-foreground/70 focus:border-[#3BA3FF]/60 focus:ring-2 focus:ring-[#1E88FF]/20"
+            className="h-11 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/30"
           />
-          {error && <p className="text-xs font-semibold text-red-400">{error}</p>}
+          {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
           <button
             type="submit"
             disabled={loading || !password}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-sm font-bold text-primary-foreground shadow-[0_16px_34px_rgba(30,136,255,0.28)] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
           >
             {loading ? "Checking…" : "Log in"}
           </button>

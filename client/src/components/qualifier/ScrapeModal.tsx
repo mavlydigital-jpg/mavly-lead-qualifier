@@ -130,7 +130,7 @@ export function ScrapeModal({
       <div className="glass-card w-full max-w-md rounded-[28px] p-6">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-white shadow-[0_0_22px_rgba(30,136,255,0.35)]">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <Globe className="h-4 w-4" />
             </span>
             <h2 className="text-lg font-black tracking-tight">Scrape BBB</h2>
@@ -138,7 +138,7 @@ export function ScrapeModal({
           <button
             onClick={() => !busy && onClose()}
             disabled={busy}
-            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-white/10 disabled:opacity-40"
+            className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -178,8 +178,8 @@ export function ScrapeModal({
                   className={
                     "rounded-full border px-3 py-1.5 text-xs font-semibold transition " +
                     (search === value
-                      ? "border-[#3BA3FF]/50 bg-[#1E88FF]/15 text-[#9fc8ff]"
-                      : "border-white/12 bg-white/[0.05] text-muted-foreground hover:bg-white/10")
+                      ? "border-ring bg-accent text-foreground"
+                      : "border-border bg-muted text-muted-foreground hover:bg-accent")
                   }
                 >
                   {label}
@@ -220,12 +220,12 @@ export function ScrapeModal({
                 />
               </Field>
             </div>
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border bg-muted p-3">
               <input
                 type="checkbox"
                 checked={nicheOnly}
                 onChange={(e) => setNicheOnly(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#1E88FF]"
+                className="mt-0.5 h-4 w-4 accent-ring"
               />
               <span className="text-xs">
                 <span className="font-bold">Foundation niche only</span>
@@ -236,7 +236,7 @@ export function ScrapeModal({
             </label>
             <button
               onClick={run}
-              className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#1E88FF,#3BA3FF)] text-sm font-bold text-primary-foreground shadow-[0_16px_34px_rgba(30,136,255,0.28)] transition hover:brightness-110 active:scale-[0.98]"
+              className="mt-1 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-bold text-primary-foreground shadow-sm transition hover:brightness-110 active:scale-[0.98]"
             >
               <Search className="h-4 w-4" /> Run scrape
             </button>
@@ -251,7 +251,7 @@ export function ScrapeModal({
 }
 
 const inputCls =
-  "h-11 w-full rounded-2xl border border-white/[0.1] bg-[#0A142D]/70 px-4 text-sm text-[#EAF0FF] outline-none placeholder:text-muted-foreground/70 focus:border-[#3BA3FF]/60 focus:ring-2 focus:ring-[#1E88FF]/20";
+  "h-11 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-ring focus:ring-2 focus:ring-ring/30";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

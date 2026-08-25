@@ -23,16 +23,16 @@ export function Dropzone({
     <div className="relative grid min-h-[calc(100vh-140px)] items-center justify-items-start overflow-x-hidden px-4 py-12 sm:justify-items-center">
       <div className="relative min-w-0 w-full max-w-[358px] sm:max-w-3xl">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-foreground shadow-sm backdrop-blur">
             <Sparkles className="h-3 w-3" />
             Mavly Lead Qualifier
           </span>
         </div>
 
-        <div className="relative min-w-0 max-w-full overflow-hidden rounded-[28px] border border-white/15 bg-card/80 p-6 shadow-2xl shadow-black/25 backdrop-blur-2xl sm:p-14">
+        <div className="relative min-w-0 max-w-full overflow-hidden rounded-[28px] border border-border bg-card/80 p-6 shadow-2xl shadow-black/25 backdrop-blur-2xl sm:p-14">
           <div className="relative text-center">
             <div
-              className="mx-auto mb-6 grid h-16 w-16 place-items-center rounded-3xl bg-primary text-white shadow-sm sm:h-20 sm:w-20"
+              className="mx-auto mb-6 grid h-16 w-16 place-items-center rounded-3xl bg-primary text-primary-foreground shadow-sm sm:h-20 sm:w-20"
             >
               <UploadCloud className="h-8 w-8 sm:h-9 sm:w-9" />
             </div>
@@ -42,7 +42,7 @@ export function Dropzone({
               <br /> close more deals.
             </h2>
             <p className="mx-auto mt-4 max-w-[280px] text-sm leading-relaxed text-muted-foreground sm:max-w-md sm:text-[15px]">
-              Drop a CSV. We auto-check phone type with Veriphone and split your
+              Drop a CSV. We auto-check phone type with Twilio and split your
               list into SMS (mobile) and Call (landline) — ready to export.
             </p>
 
@@ -62,7 +62,7 @@ export function Dropzone({
                 "group relative mt-9 min-w-0 cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed p-6 transition-all duration-300 sm:p-10",
                 drag
                   ? "scale-[1.02] border-primary bg-primary/15 shadow-lg shadow-primary/20"
-                  : "border-white/16 bg-white/8 hover:border-primary/50 hover:bg-white/12 hover:shadow-lg hover:shadow-black/10",
+                  : "border-border bg-muted hover:border-primary/50 hover:bg-accent hover:shadow-lg hover:shadow-black/10",
               )}
             >
               <input
@@ -94,7 +94,7 @@ export function Dropzone({
               <Hint
                 icon={<ShieldCheck className="h-4 w-4" />}
                 title="Auto-check"
-                body="Veriphone runs on every row on upload."
+                body="Twilio runs on every row on upload."
               />
               <Hint
                 icon={<Zap className="h-4 w-4" />}
@@ -124,7 +124,7 @@ function Hint({
   body: string;
 }) {
   return (
-    <div className="group rounded-2xl border border-white/12 bg-white/8 p-4 transition hover:bg-white/12 hover:shadow-sm">
+    <div className="group rounded-2xl border border-border bg-muted p-4 transition hover:bg-accent hover:shadow-sm">
       <div className="mb-1.5 flex items-center gap-2">
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary/15 text-primary">
           {icon}

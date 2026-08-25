@@ -62,15 +62,13 @@ describe("qaScore", () => {
     expect(qaScore(lead)).toBe(0);
   });
 
-  it("rewards mobile + ads + GBP + hot fit and clamps to 100", () => {
+  it("rewards mobile + hot fit (phone + fit only)", () => {
     const lead = makeLead(1, {}, {
       phoneType: "Mobile",
-      runningAds: "Yes",
-      metaAds: "Yes",
-      gbpScore: 5,
       fitRating: "Hot",
     });
-    expect(qaScore(lead)).toBe(100);
+    // Mobile (45) + Hot (40) = 85
+    expect(qaScore(lead)).toBe(85);
   });
 
   it("penalizes invalid phone numbers", () => {
@@ -83,9 +81,6 @@ describe("leadGrade", () => {
   it("grades a strong lead as Hot", () => {
     const lead = makeLead(1, {}, {
       phoneType: "Mobile",
-      runningAds: "Yes",
-      metaAds: "Yes",
-      gbpScore: 5,
       fitRating: "Hot",
     });
     expect(leadGrade(lead).label).toBe("Hot");
@@ -108,16 +103,13 @@ describe("leadGrade", () => {
 });
 
 describe("checklistSummary", () => {
-  it("counts five items and tracks completion", () => {
+  it("counts two items and tracks completion", () => {
     const empty = makeLead(1, {});
-    expect(checklistSummary(empty).total).toBe(5);
+    expect(checklistSummary(empty).total).toBe(2);
     expect(checklistSummary(empty).done).toBe(0);
 
     const full = makeLead(2, {}, {
       phoneType: "Mobile",
-      gbpScore: 4,
-      runningAds: "Yes",
-      metaAds: "No",
       status: "Qualified",
       fitRating: "Hot",
     });
