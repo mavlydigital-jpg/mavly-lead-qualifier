@@ -118,7 +118,7 @@ function toLeadRecord(row: {
 }
 
 export const leadsRouter = router({
-  // "Configured" means Twilio credentials are available. The UI buttons key off this.
+  // "Configured" means a phone lookup provider (ClearoutPhone or Veriphone) is available. The UI buttons key off this.
   lookupStatus: protectedProcedure.query(() => ({
     configured: lookupConfigured(),
   })),
@@ -536,7 +536,7 @@ export const leadsRouter = router({
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need Twilio credentials).",
+          message: "No lookup provider configured (need a ClearoutPhone or Veriphone API key).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -585,7 +585,7 @@ export const leadsRouter = router({
       if (!lookupConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "No lookup provider configured (need Twilio credentials).",
+          message: "No lookup provider configured (need a ClearoutPhone or Veriphone API key).",
         });
       }
       const session = await getSession(ctx.user.openId, input.sessionId);
@@ -598,7 +598,7 @@ export const leadsRouter = router({
             !l.qa.removed &&
             !l.qa.phoneEvidence &&
             // Skip leads Outscraper's Phone Enricher already classified at
-            // scrape time — running Twilio on them fetches the same line-type
+            // scrape time — running the phone lookup on them fetches the same line-type
             // data a second time. The single-lead recheck button remains the
             // manual override for any lead the enricher got wrong.
             !l.qa.outscraperLineType &&

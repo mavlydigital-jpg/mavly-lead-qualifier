@@ -3,7 +3,7 @@ import type { LookupResult } from "./lookup";
 
 // Veriphone phone verification (https://veriphone.io). Free tier: 1,000
 // lookups/month. Returns line type (mobile / landline / voip / toll_free / ...)
-// and carrier. Used as the fallback provider when Twilio is unavailable.
+// and carrier. Used as the fallback provider when ClearoutPhone is unavailable.
 // Results are normalized into the shared LookupResult shape so downstream code
 // (mapLineType, channelPatchForPhoneType, the phone_lookups cache) is unchanged.
 const API = "https://api.veriphone.io/v2/verify";

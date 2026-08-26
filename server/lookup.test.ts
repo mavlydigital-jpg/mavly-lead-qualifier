@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizePhone, lookupConfigured } from "./_core/lookup";
-import { twilioConfigured } from "./_core/twilio";
+import { clearoutConfigured } from "./_core/clearout";
 import { veriphoneConfigured } from "./_core/veriphone";
 
 describe("lookup helper", () => {
@@ -9,7 +9,7 @@ describe("lookup helper", () => {
     expect(normalizePhone("1-555-111-2222")).toBe("+15551112222");
   });
 
-  it("is configured when EITHER Twilio or Veriphone is set", () => {
-    expect(lookupConfigured()).toBe(twilioConfigured() || veriphoneConfigured());
+  it("is configured when EITHER ClearoutPhone or Veriphone is set", () => {
+    expect(lookupConfigured()).toBe(clearoutConfigured() || veriphoneConfigured());
   });
 });

@@ -19,9 +19,9 @@ export function normalizePhone(value: string): string {
   return raw;
 }
 
-// A lookup path is available when EITHER Twilio or Veriphone is configured.
+// A lookup path is available when EITHER ClearoutPhone or Veriphone is configured.
 export function lookupConfigured(): boolean {
-  return Boolean((ENV.twilioAccountSid && ENV.twilioAuthToken) || ENV.veriphoneApiKey);
+  return Boolean(ENV.clearoutApiKey || ENV.veriphoneApiKey);
 }
 
 // How long a cached answer stays fresh. Line types rarely change (a number
@@ -30,7 +30,7 @@ const CACHE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 export type CachedLookupResult = LookupResult & { fromCache: boolean };
 
-// Cache-first lookup: checks the phone_lookups table before calling Twilio.
+// Cache-first lookup: checks the phone_lookups table before calling a provider.
 // Every successful lookup is written back, so each unique number costs at most
 // one API call per 90 days — across all leads, sessions and re-scrapes.
 export async function cachedLookup(phone: string): Promise<CachedLookupResult> {
@@ -52,16 +52,17 @@ export async function cachedLookup(phone: string): Promise<CachedLookupResult> {
     }
   }
 
-  // Provider chain: Twilio first, then fall back to Veriphone if Twilio isn't
-  // configured OR fails (e.g. suspended account, network). Whichever answers
-  // first with ok:true wins; its name is recorded on the cache row.
+  // Provider chain: ClearoutPhone first, then fall back to Veriphone if
+  // ClearoutPhone isn't configured OR fails (e.g. out of credits, network).
+  // Whichever answers first with ok:true wins; its name is recorded on the
+  // cache row.
   let result: LookupResult = { ok: false, error: "No phone lookup provider configured." };
   let usedProvider = "";
 
-  if (ENV.twilioAccountSid && ENV.twilioAuthToken) {
-    const { twilioLookup } = await import("./twilio");
-    result = await twilioLookup(phone);
-    usedProvider = "twilio";
+  if (ENV.clearoutApiKey) {
+    const { clearoutLookup } = await import("./clearout");
+    result = await clearoutLookup(phone);
+    usedProvider = "clearout";
   }
 
   if (!result.ok && ENV.veriphoneApiKey) {

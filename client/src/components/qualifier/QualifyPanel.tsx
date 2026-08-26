@@ -159,7 +159,7 @@ export function QualifyPanel({
         {/* Qualification sections */}
         <GlassCard className="flex flex-col gap-3 rounded-[28px] p-4">
           {/* Phone */}
-          <Section title="Phone" hint="Outscraper at scrape · Twilio recheck">
+          <Section title="Phone" hint="Outscraper at scrape · ClearoutPhone recheck">
             <Segmented
               options={PHONE_TYPES as unknown as string[]}
               value={lead.qa.phoneType}

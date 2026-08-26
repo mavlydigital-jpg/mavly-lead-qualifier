@@ -42,7 +42,7 @@ export function Dropzone({
               <br /> close more deals.
             </h2>
             <p className="mx-auto mt-4 max-w-[280px] text-sm leading-relaxed text-muted-foreground sm:max-w-md sm:text-[15px]">
-              Drop a CSV. We auto-check phone type with Twilio and split your
+              Drop a CSV. We auto-check phone type with ClearoutPhone and split your
               list into SMS (mobile) and Call (landline) — ready to export.
             </p>
 
@@ -94,7 +94,7 @@ export function Dropzone({
               <Hint
                 icon={<ShieldCheck className="h-4 w-4" />}
                 title="Auto-check"
-                body="Twilio runs on every row on upload."
+                body="ClearoutPhone runs on every row on upload."
               />
               <Hint
                 icon={<Zap className="h-4 w-4" />}

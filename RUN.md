@@ -25,7 +25,7 @@ Fill in `DATABASE_URL`. To find it:
 2. Scroll to **Connection string** → copy the **URI** form
 3. Replace `[YOUR-PASSWORD]` with your DB password (URL-encode special characters)
 
-Twilio creds are optional — leave them blank and the phone-check buttons gray out.
+ClearoutPhone / Veriphone keys are optional — leave them blank and the phone-check buttons gray out.
 
 ## 4. Install dependencies
 
@@ -65,7 +65,7 @@ app/                     ← Next.js App Router
 server/
   db.ts                  ← Drizzle helpers — Postgres
   routers.ts             ← Root tRPC router
-  routers/leads.ts       ← Leads / sessions / Twilio / dedup procedures
+  routers/leads.ts       ← Leads / sessions / phone-lookup / dedup procedures
   _core/context.ts       ← createContext() — bootstraps the local user
   _core/trpc.ts          ← procedure builders (publicProcedure, protectedProcedure)
   _core/env.ts           ← Env var loader
