@@ -44,7 +44,7 @@ export function ExportBar({
     if (!pool.length) return toast.error(`No ${label} to export.`);
     download(
       `${base}_${suffix}_${stamp()}.csv`,
-      toCSV(SHEET_HEADERS as unknown as string[], buildSheetRows(pool), { excelSafePhones: true }),
+      toCSV(SHEET_HEADERS as unknown as string[], buildSheetRows(pool)),
     );
     toast.success(`Exported ${pool.length} ${label}.`);
   };

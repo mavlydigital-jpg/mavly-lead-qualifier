@@ -167,6 +167,23 @@ export const leadState = (l: LeadRecord) => findField(l, ["State"]);
 export const leadNotes = (l: LeadRecord) => findField(l, ["Notes", "Fit Notes", "Category / Specialty"]);
 export { findField };
 
+// Clean a stored phone into E.164 (e.g. "+14408569502") for CRM / sheet
+// export. Strips a leading apostrophe (Google Sheets' "store as text" marker),
+// spaces, parentheses and dashes so GoHighLevel and other CRMs ingest it as a
+// real phone number. US 10-digit and 1+10-digit numbers get a +1; anything
+// already international keeps its leading +; blanks stay blank.
+export function formatPhoneExport(value: string): string {
+  const raw = String(value ?? "").replace(/^['\s]+/, "").trim();
+  if (!raw) return "";
+  const hadPlus = raw.startsWith("+");
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return "+1" + digits;
+  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
+  if (hadPlus) return "+" + digits;
+  return digits;
+}
+
 // --- Scoring & grading ---
 export function qaScore(lead: LeadRecord): number {
   if (lead.qa.removed) return 0;

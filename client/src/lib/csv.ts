@@ -9,6 +9,7 @@ import {
   leadCity,
   leadState,
   findField,
+  formatPhoneExport,
 } from "@shared/qualify";
 
 // --- CSV parsing ---
@@ -67,34 +68,18 @@ export function parseCSV(text: string): { headers: string[]; rows: Record<string
 }
 
 // --- CSV serialization ---
-function csvCell(value: unknown, excelSafePhone = false): string {
+function csvCell(value: unknown): string {
   const s = String(value ?? "");
-  if (excelSafePhone && /^\+?\d[\d\s().-]+$/.test(s) && s.replace(/\D/g, "").length >= 7) {
-    // Excel-safe phone wrapper — emit `="+1555..."` so spreadsheet apps keep the
-    // number as literal text (matches the sheet's "phone stays as text" rule).
-    return `="${s}"`;
-  }
   if (/[",\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }
   return s;
 }
 
-export function toCSV(
-  headers: string[],
-  rows: Record<string, unknown>[],
-  opts: { excelSafePhones?: boolean } = {},
-): string {
+export function toCSV(headers: string[], rows: Record<string, unknown>[]): string {
   const lines = [headers.map((h) => csvCell(h)).join(",")];
   for (const row of rows) {
-    lines.push(
-      headers
-        .map((h) => {
-          const isPhone = /phone/i.test(h);
-          return csvCell(row[h], opts.excelSafePhones && isPhone);
-        })
-        .join(","),
-    );
+    lines.push(headers.map((h) => csvCell(row[h])).join(","));
   }
   return lines.join("\n");
 }
@@ -114,7 +99,33 @@ export function download(filename: string, content: string) {
 // --- Field accessors specific to the sheet export ---
 const leadEmail = (l: LeadRecord) => findField(l, ["Email", "Email Address", "E-mail"]);
 const leadJobCategory = (l: LeadRecord) =>
-  findField(l, ["Job Category", "Category", "Specialty", "Trade", "Category / Specialty"]);
+  findField(l, ["Job Category", "Category", "Specialty", "Trade", "Category / Specialty", "Niche"]);
+
+// The scraped "Niche" (e.g. "Mold Remediation") — fills the GHL
+// Service / Trade / job_1 / search_term fields below.
+const leadNiche = (l: LeadRecord) =>
+  findField(l, ["Niche", "Service", "Trade", "Category", "Job Category", "Specialty"]);
+
+// PLACEHOLDER average-ticket ranges by niche. David: confirm / edit these numbers.
+// Matched on a lowercased substring of the lead's niche.
+export const TICKET_RANGES: Record<string, string> = {
+  "foundation repair": "$5,000-$30,000",
+  foundation: "$5,000-$30,000",
+  waterproofing: "$3,000-$15,000",
+  "crawl space": "$5,000-$15,000",
+  crawl: "$5,000-$15,000",
+  mold: "$2,000-$6,000",
+};
+function ticketRange(niche: string): string {
+  const n = String(niche || "").toLowerCase();
+  for (const key of Object.keys(TICKET_RANGES)) if (n.includes(key)) return TICKET_RANGES[key];
+  return "";
+}
+// GHL "Phone Type": only emit a real classification, never "Unknown"/blank noise.
+function phoneTypeExport(l: LeadRecord): string {
+  const t = l.qa.phoneType;
+  return t === "Mobile" || t === "VoIP" || t === "Landline" || t === "Toll-free" ? t : "";
+}
 
 // Strip trailing entity suffixes so "Ace Waterproofing LLC" -> "Ace Waterproofing",
 // matching the sheet's Business Name rule.
@@ -135,18 +146,39 @@ export const SHEET_HEADERS = [
   "City",
   "State",
   "Job Category",
+  // GoHighLevel cold-outreach custom fields (headers match the GHL field names).
+  "Service",
+  "Phone Type",
+  "Trade",
+  "job_1",
+  "job_2",
+  "ticket_range",
+  "search_term",
 ] as const;
 
 export function buildSheetRows(leads: LeadRecord[]) {
-  return leads.map((lead) => ({
-    "Business Name": stripCompanySuffix(leadCompany(lead)),
-    Phone: leadPhone(lead),
-    Email: leadEmail(lead),
-    Website: leadWebsite(lead),
-    City: leadCity(lead),
-    State: leadState(lead),
-    "Job Category": leadJobCategory(lead),
-  }));
+  return leads.map((lead) => {
+    const niche = leadNiche(lead);
+    return {
+      "Business Name": stripCompanySuffix(leadCompany(lead)),
+      Phone: formatPhoneExport(leadPhone(lead)),
+      Email: leadEmail(lead),
+      Website: leadWebsite(lead),
+      City: leadCity(lead),
+      State: leadState(lead),
+      "Job Category": leadJobCategory(lead),
+      // GHL cold-outreach fields. Service/Trade/job_1/search_term all come from
+      // the lead's niche (the only service data on a scraped lead); job_2 is
+      // left blank; ticket_range is looked up from TICKET_RANGES above.
+      Service: niche,
+      "Phone Type": phoneTypeExport(lead),
+      Trade: niche,
+      job_1: niche,
+      job_2: "",
+      ticket_range: ticketRange(niche),
+      search_term: niche,
+    };
+  });
 }
 
 // --- SMS / Call split ---

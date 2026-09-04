@@ -12,6 +12,7 @@ import {
   leadCity,
   leadState,
   findField,
+  formatPhoneExport,
 } from "@shared/qualify";
 
 const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -140,7 +141,7 @@ const leadJobCategory = (l: LeadRecord) =>
 function sheetRow(l: LeadRecord): string[] {
   return [
     stripCompanySuffix(leadCompany(l)),
-    leadPhone(l),
+    formatPhoneExport(leadPhone(l)),
     leadEmail(l),
     leadWebsite(l),
     leadCity(l),
